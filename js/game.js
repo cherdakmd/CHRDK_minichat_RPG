@@ -1,0 +1,1217 @@
+/*
+ * Chat RPG — игровой движок.
+ *
+ * Чистая логика без DOM и сети: на вход — сообщения чата и донаты,
+ * на выход — вызовы out.reply / out.broadcast / out.live / out.log.
+ * Время и случайность подставляются снаружи (удобно для тестов).
+ *
+ *   var game = ChatRPG.createGame({ config, save, out, now, random });
+ *   game.onMessage({ service, userId, name, text, roles });
+ *   game.onDonation({ service, name, amount, text });
+ *   setInterval(game.tick, 1000);
+ */
+(function (root, factory) {
+	if (typeof module === 'object' && module.exports)
+		module.exports = factory(require('./content.js'));
+	else
+		root.ChatRPG = factory(root.ChatRPGContent);
+}(typeof self !== 'undefined' ? self : this, function (C) {
+	'use strict';
+
+	var SAVE_VERSION = 1;
+
+	var DEFAULTS = {
+		tag: '⚔',                 // префикс ответов бота в чате ('' — без префикса)
+		questCooldown: 90,        // сек между походами одного героя
+		restCooldown: 180,        // сек между !отдых
+		hitCooldown: 8,           // сек между !удар
+		skillCooldown: 30,        // сек между !навык
+		duelCooldown: 120,        // сек между вызовами на дуэль
+		downTime: 120,            // сек «без сознания» после поражения
+		bossInterval: 20,         // мин между авто-рейдами (0 — только по команде)
+		bossDuration: 240,        // сек на убийство босса
+		bossAttackEvery: 20,      // сек между атаками босса
+		summaryEvery: 45,         // сек между сводками рейда в чат
+		eventInterval: 12,        // мин между событиями-голосованиями (0 — только по команде)
+		voteDuration: 60,         // сек на голосование
+		voteWithoutPrefix: true,  // принимать «1», «2», «3» без «!» во время голосования
+		donationDamage: 1,        // урона по боссу за единицу валюты доната
+		bossOnDonation: 0,        // донат от этой суммы призывает босса (0 — выкл.)
+		donationBuffMinutes: 5,   // длительность «Щедрости мецената» (донат вне рейда)
+		activeMinutes: 10,        // кто писал за N минут — считается активным
+		startGold: 20,
+		admins: '',               // доп. админы через запятую (владелец и модеры — всегда)
+	};
+
+	/* ============================================================ утилиты */
+	function merge(a, b) {
+		var o = {}, k;
+		for (k in a) o[k] = a[k];
+		if (b) for (k in b) if (b[k] !== undefined && b[k] !== null && b[k] !== '') o[k] = b[k];
+		return o;
+	}
+
+	function norm(s) {
+		return String(s || '').toLowerCase().replace(/ё/g, 'е').trim();
+	}
+
+	function dict() {
+		return Object.create(null);
+	}
+
+	function clamp(v, a, b) {
+		return v < a ? a : v > b ? b : v;
+	}
+
+	function fmtSec(s) {
+		s = Math.max(0, Math.ceil(s));
+		var m = Math.floor(s / 60), r = s % 60;
+		return m ? m + ':' + (r < 10 ? '0' : '') + r : r + ' с';
+	}
+
+	function plural(n, one, few, many) {
+		var a = Math.abs(n) % 100, b = a % 10;
+		if (a > 10 && a < 20) return many;
+		if (b > 1 && b < 5) return few;
+		if (b === 1) return one;
+		return many;
+	}
+
+	/* ============================================================ команды */
+	var ALIASES = {
+		hero: ['герой', 'hero', 'старт', 'start', 'join', 'играть'],
+		cls: ['класс', 'class'],
+		me: ['я', 'профиль', 'стат', 'статы', 'me', 'profile', 'stats', 'инфо', 'info'],
+		quest: ['поход', 'квест', 'quest', 'adventure', 'приключение', 'q'],
+		rest: ['отдых', 'rest', 'спать', 'привал'],
+		potion: ['зелье', 'potion', 'хилка', 'pot'],
+		shop: ['магазин', 'shop', 'лавка', 'store'],
+		buy: ['купить', 'buy'],
+		duel: ['дуэль', 'duel', 'вызов'],
+		accept: ['принять', 'accept'],
+		decline: ['отказ', 'decline', 'отказаться'],
+		top: ['топ', 'top', 'лидеры', 'leaders'],
+		hit: ['удар', 'атака', 'бей', 'бить', 'hit', 'attack', 'a'],
+		skill: ['навык', 'скилл', 'skill', 'умение', 'ульт', 'ult'],
+		boss: ['босс', 'boss'],
+		help: ['rpg', 'рпг', 'помощь', 'команды', 'help', 'игра'],
+		raid: ['рейд', 'raid'],
+		event: ['событие', 'event'],
+	};
+	var CMD = dict();
+	Object.keys(ALIASES).forEach(function (k) {
+		ALIASES[k].forEach(function (a) { CMD[norm(a)] = k; });
+	});
+
+	var CLASS_BY_ALIAS = dict();
+	C.classOrder.forEach(function (id) {
+		C.classes[id].aliases.forEach(function (a) { CLASS_BY_ALIAS[norm(a)] = id; });
+	});
+
+	var ADMIN_ROLES = ['owner', 'broadcaster', 'moderator', 'admin', 'streamer', 'editor'];
+
+	/* ============================================================ игра */
+	function createGame(opts) {
+		opts = opts || {};
+		var cfg = merge(DEFAULTS, opts.config);
+		var now = opts.now || function () { return Date.now(); };
+		var rnd = opts.random || Math.random;
+		var out = opts.out || {};
+
+		var t0 = now();
+		var S = {
+			heroes: dict(),
+			stats: { bosses: 0, quests: 0, duels: 0, events: 0 },
+			buffs: [],
+			boss: null,
+			vote: null,
+			duels: dict(),         // ключ вызванного -> { from, stake, expires }
+			feed: [],
+			lastEvents: [],
+			paused: false,
+			nextBossAt: t0 + cfg.bossInterval * 60000,
+			nextEventAt: t0 + Math.max(1, cfg.eventInterval) * 60000 / 2,
+			dirty: false,
+			lastSave: t0,
+		};
+
+		if (opts.save) load(opts.save);
+
+		/* ---------------- случайность */
+		function rint(a, b) {
+			return a + Math.floor(rnd() * (b - a + 1));
+		}
+		function pick(arr) {
+			return arr[Math.floor(rnd() * arr.length) % arr.length];
+		}
+		function rrange(r) {
+			return Array.isArray(r) ? rint(r[0], r[1]) : (r || 0);
+		}
+
+		/* ---------------- вывод */
+		function tagged(text) {
+			return cfg.tag ? cfg.tag + ' ' + text : text;
+		}
+		function reply(ctx, text) {
+			if (out.reply) out.reply(ctx.service, tagged('@' + ctx.name + ' ' + text));
+		}
+		function say(service, text) {
+			if (out.reply) out.reply(service, tagged(text));
+		}
+		function broadcast(text) {
+			if (out.broadcast) out.broadcast(tagged(text));
+		}
+		function live(title, message) {
+			if (out.live) out.live(title, message);
+		}
+		function log(kind, text) {
+			var e = { kind: kind, text: text, ts: now() };
+			S.feed.unshift(e);
+			if (S.feed.length > 40) S.feed.length = 40;
+			if (out.log) out.log(e);
+			changed();
+		}
+		function changed() {
+			S.dirty = true;
+			if (out.changed) out.changed();
+		}
+
+		/* ---------------- баффы */
+		function buffMul(field) {
+			var m = 1, t = now();
+			S.buffs.forEach(function (b) {
+				if (b.until > t && b[field]) m *= b[field];
+			});
+			return m;
+		}
+		function buffDesc(b) {
+			var parts = [];
+			if (b.xpMul) parts.push('+' + Math.round((b.xpMul - 1) * 100) + '% опыта');
+			if (b.goldMul) parts.push('+' + Math.round((b.goldMul - 1) * 100) + '% золота');
+			if (b.dmgMul) parts.push('+' + Math.round((b.dmgMul - 1) * 100) + '% урона');
+			if (b.shopMul) parts.push('−' + Math.round((1 - b.shopMul) * 100) + '% к ценам');
+			return parts.join(', ');
+		}
+		function addBuff(src) {
+			var t = now(), until = t + (src.minutes || 5) * 60000;
+			for (var i = 0; i < S.buffs.length; i++) {
+				if (S.buffs[i].name === src.name) {
+					S.buffs[i].until = Math.max(S.buffs[i].until, until);
+					changed();
+					return S.buffs[i];
+				}
+			}
+			var b = { name: src.name, until: until };
+			['xpMul', 'goldMul', 'dmgMul', 'shopMul'].forEach(function (f) { if (src[f]) b[f] = src[f]; });
+			S.buffs.push(b);
+			changed();
+			return b;
+		}
+
+		/* ---------------- герои */
+		function keyOf(ctx) {
+			return (ctx.service || 'Chat') + ':' + norm(ctx.userId || ctx.name);
+		}
+		function cls(h) {
+			return C.classes[h.cls] || C.classes.warrior;
+		}
+		function maxHp(h) {
+			return cls(h).hp + 12 * (h.level - 1) + 10 * h.armor;
+		}
+		function atk(h) {
+			return cls(h).atk + 2 * (h.level - 1) + 4 * h.weapon;
+		}
+		function def(h) {
+			return cls(h).def + (h.level - 1) + 3 * h.armor;
+		}
+		function xpNeed(level) {
+			return 20 + 30 * level;
+		}
+		function newHero(ctx, clsId) {
+			var h = {
+				key: keyOf(ctx), name: ctx.name, service: ctx.service, cls: clsId,
+				level: 1, xp: 0, hp: 0, gold: cfg.startGold, potions: 1, weapon: 0, armor: 0,
+				kills: 0, quests: 0, duelsWon: 0, bossDamage: 0, bossKills: 0,
+				created: now(), lastSeen: now(), downUntil: 0, cd: {}, cdw: {},
+			};
+			h.hp = maxHp(h);
+			S.heroes[h.key] = h;
+			changed();
+			return h;
+		}
+		function heroOf(ctx) {
+			var h = S.heroes[keyOf(ctx)];
+			if (h) {
+				h.lastSeen = now();
+				if (ctx.name && h.name !== ctx.name) h.name = ctx.name;
+				checkRevive(h);
+			}
+			return h;
+		}
+		// герой есть — вернуть; нет — создать (воин по умолчанию) и вернуть пометку
+		function ensureHero(ctx) {
+			var h = heroOf(ctx);
+			if (h) return { hero: h, note: '' };
+			h = newHero(ctx, 'warrior');
+			log('hero', '🆕 ' + h.name + ' вступает в игру (' + cls(h).name + ')');
+			return { hero: h, note: ' (создан герой: ' + cls(h).icon + ' ' + cls(h).name + '; сменить — !класс маг/лучник/жрец)' };
+		}
+		function findHeroByName(name, preferService) {
+			var n = norm(String(name || '').replace(/^@/, '')), best = null;
+			if (!n) return null;
+			for (var k in S.heroes) {
+				var h = S.heroes[k];
+				if (norm(h.name) === n) {
+					if (h.service === preferService) return h;
+					if (!best || h.lastSeen > best.lastSeen) best = h;
+				}
+			}
+			return best;
+		}
+		function isDown(h) {
+			return h.hp <= 0;
+		}
+		function knockOut(h) {
+			h.hp = 0;
+			h.downUntil = now() + cfg.downTime * 1000;
+		}
+		function checkRevive(h) {
+			if (h.hp <= 0 && h.downUntil && now() >= h.downUntil) {
+				h.hp = Math.ceil(maxHp(h) * 0.3);
+				h.downUntil = 0;
+			}
+		}
+		function addXp(h, amount) {
+			amount = Math.round(amount * (amount > 0 ? buffMul('xpMul') : 1));
+			h.xp = Math.max(0, h.xp + amount);
+			var ups = 0;
+			while (h.xp >= xpNeed(h.level)) {
+				h.xp -= xpNeed(h.level);
+				h.level++;
+				ups++;
+			}
+			if (ups) {
+				h.hp = maxHp(h);
+				h.downUntil = 0;
+				log('level', '🎉 ' + h.name + ' достиг ' + h.level + '-го уровня!');
+				if (h.level % 5 === 0)
+					live(h.name + ' — ' + h.level + ' уровень!', cls(h).icon + ' ' + cls(h).name + ' растёт в силе');
+			}
+			return { amount: amount, ups: ups };
+		}
+		function addGold(h, amount) {
+			if (amount > 0) amount = Math.round(amount * buffMul('goldMul'));
+			var before = h.gold;
+			h.gold = Math.max(0, h.gold + amount);
+			return h.gold - before;
+		}
+		function hpStr(h) {
+			return '❤ ' + Math.max(0, h.hp) + '/' + maxHp(h);
+		}
+		function levelNote(h, r) {
+			return r.ups ? ' 🎉 Уровень ' + h.level + '!' : '';
+		}
+
+		/* ---------------- кулдауны */
+		// осталось секунд; 0 — можно
+		function cdLeft(h, key, sec) {
+			var t = h.cd[key] || 0;
+			return Math.max(0, (t + sec * 1000 - now()) / 1000);
+		}
+		function startCd(h, key) {
+			h.cd[key] = now();
+		}
+		// предупреждать о кулдауне только один раз за период
+		function warnOnce(h, key) {
+			if (h.cdw[key] === h.cd[key]) return false;
+			h.cdw[key] = h.cd[key];
+			return true;
+		}
+		function downWarn(ctx, h) {
+			if (h.cdw.down !== h.downUntil) {
+				h.cdw.down = h.downUntil;
+				reply(ctx, '💤 без сознания ещё ' + fmtSec((h.downUntil - now()) / 1000) + '. Поднимут !зелье или !отдых');
+			}
+		}
+
+		/* ================================================= обработчики */
+		var H = {};
+
+		H.help = function (ctx) {
+			var h = heroOf(ctx) || { cd: {}, cdw: {} };
+			if (cdLeft(h, 'help', 60) > 0 && h.key) return;
+			if (h.key) startCd(h, 'help');
+			reply(ctx, 'Chat RPG: !герой [воин/маг/лучник/жрец] · !поход · !я · !отдых · !зелье · !магазин · ' +
+				'!купить · !дуэль ник [ставка] · !топ · в рейде: !удар, !навык · в событиях: !1 !2 !3');
+		};
+
+		H.hero = function (ctx, args) {
+			var want = CLASS_BY_ALIAS[norm(args[0])];
+			var h = heroOf(ctx);
+			if (h) {
+				if (want && want !== h.cls) return H.cls(ctx, args);
+				return H.me(ctx);
+			}
+			var id = want || pick(C.classOrder);
+			h = newHero(ctx, id);
+			var c = cls(h);
+			log('hero', '🆕 ' + h.name + ' — новый герой: ' + c.icon + ' ' + c.name);
+			reply(ctx, 'рождён герой ' + c.icon + ' ' + c.name + ' ' + h.name + '! ' + hpStr(h) + ', ⚔ ' + atk(h) +
+				', навык — ' + c.skill.name + '. Дальше: !поход, !я, !магазин' +
+				(want ? '' : ' (класс выпал случайно, сменить — !класс маг)'));
+		};
+
+		H.cls = function (ctx, args) {
+			var want = CLASS_BY_ALIAS[norm(args[0])];
+			var e = ensureHero(ctx), h = e.hero;
+			if (!want) {
+				reply(ctx, 'классы: ' + C.classOrder.map(function (id) {
+					var c = C.classes[id];
+					return c.icon + ' ' + c.aliases[0] + ' (' + c.skill.desc + ')';
+				}).join(' · ') + '. Пример: !класс маг');
+				return;
+			}
+			if (want === h.cls) {
+				reply(ctx, 'ты уже ' + cls(h).name.toLowerCase() + e.note);
+				return;
+			}
+			var price = h.level <= 2 ? 0 : 30;
+			if (h.gold < price) {
+				reply(ctx, 'смена класса стоит ' + price + ' 💰, у тебя ' + h.gold);
+				return;
+			}
+			var ratio = h.hp / maxHp(h);
+			h.gold -= price;
+			h.cls = want;
+			if (h.hp > 0) h.hp = Math.max(1, Math.round(maxHp(h) * ratio));
+			changed();
+			var c = cls(h);
+			reply(ctx, 'теперь ты ' + c.icon + ' ' + c.name + '! Навык: ' + c.skill.name + ' — ' + c.skill.desc +
+				(price ? ' (−' + price + ' 💰)' : ''));
+		};
+
+		H.me = function (ctx) {
+			var e = ensureHero(ctx), h = e.hero, c = cls(h);
+			var s = c.icon + ' ' + c.name + ', ур. ' + h.level + ' (XP ' + h.xp + '/' + xpNeed(h.level) + ') · ' +
+				hpStr(h) + ' · ⚔ ' + atk(h) + ' 🛡 ' + def(h) + ' · 💰 ' + h.gold + ' · 🧪 ' + h.potions + ' · ' +
+				C.weapons[h.weapon] + ' / ' + C.armors[h.armor];
+			if (isDown(h)) s += ' · 💤 без сознания (' + fmtSec((h.downUntil - now()) / 1000) + ')';
+			reply(ctx, s + e.note);
+		};
+
+		H.quest = function (ctx) {
+			var e = ensureHero(ctx), h = e.hero;
+			if (isDown(h)) return downWarn(ctx, h);
+			var left = cdLeft(h, 'quest', cfg.questCooldown);
+			if (left > 0) {
+				if (warnOnce(h, 'quest')) reply(ctx, 'герой ещё отдыхает после похода: ' + fmtSec(left));
+				return;
+			}
+			startCd(h, 'quest');
+			h.quests++;
+			S.stats.quests++;
+			var where = pick(C.locations), mh = maxHp(h), r, gold, text;
+
+			if (rnd() < 0.25) {
+				// мирная находка
+				var f = pick(C.finds), bits = [];
+				if (f.gold) { gold = addGold(h, rrange(f.gold)); bits.push('+' + gold + ' 💰'); }
+				if (f.xp) { r = addXp(h, rrange(f.xp)); bits.push('+' + r.amount + ' XP'); }
+				if (f.heal) h.hp = mh;
+				if (f.potion) { h.potions += f.potion; bits.push('+🧪'); }
+				if (f.hurt) {
+					h.hp = Math.max(1, h.hp - Math.round(mh * f.hurt));
+					bits.push('−' + Math.round(f.hurt * 100) + '% HP');
+				}
+				text = where + ' ' + f.text + '. ' + (bits.length ? bits.join(', ') + ' · ' : '') + hpStr(h) + (r ? levelNote(h, r) : '');
+				log('quest', '🧭 ' + h.name + ' ' + where + ' ' + f.text);
+				reply(ctx, text + e.note);
+				changed();
+				return;
+			}
+
+			var tier = clamp(Math.floor((h.level - 1) / 3) + rint(-1, 1), 0, C.monsters.length - 1);
+			var mLevel = Math.max(1, h.level + rint(-1, 2));
+			var monster = pick(C.monsters[tier]);
+			var heroScore = atk(h) + def(h) + 5 * (h.hp / mh);
+			var monsterScore = 13 + (mLevel - 1) * 3 + tier * 2;
+			var p = clamp(0.55 + (heroScore - monsterScore) * 0.03, 0.15, 0.93);
+			var head = where + ': ' + monster + ' (ур. ' + mLevel + ') — ';
+
+			if (rnd() < p) {
+				var crit = rnd() < cls(h).crit;
+				var xp = 10 + mLevel * 4 + tier * 3 + rint(0, 5);
+				if (crit) xp = Math.round(xp * 1.5);
+				r = addXp(h, xp);
+				gold = addGold(h, 5 + mLevel * 2 + rint(0, 8));
+				if (!r.ups) h.hp = Math.max(1, h.hp - Math.max(0, Math.round(mh * (0.05 + rnd() * 0.2)) - def(h)));
+				var drop = rnd() < 0.15;
+				if (drop) h.potions++;
+				h.kills++;
+				text = head + (crit ? 'критический удар! ' : '') + pick(C.winLines) + ' +' + r.amount + ' XP, +' + gold + ' 💰' +
+					(drop ? ', +🧪' : '') + ' · ' + hpStr(h) + levelNote(h, r);
+				log('quest', '⚔ ' + h.name + ' победил: ' + monster);
+			} else {
+				var loss = Math.round(mh * (0.35 + rnd() * 0.25));
+				h.hp -= loss;
+				r = addXp(h, 3 + mLevel);
+				if (h.hp <= 0) {
+					knockOut(h);
+					text = head + pick(C.loseLines) + ' Герой без сознания на ' + fmtSec(cfg.downTime) + ' (+' + r.amount + ' XP за опыт). !зелье поднимет сразу';
+				} else {
+					text = head + pick(C.loseLines) + ' −' + loss + ' HP, +' + r.amount + ' XP · ' + hpStr(h);
+				}
+				log('quest', '💥 ' + h.name + ' проиграл: ' + monster);
+			}
+			reply(ctx, text + e.note);
+			changed();
+		};
+
+		H.rest = function (ctx) {
+			var e = ensureHero(ctx), h = e.hero, mh = maxHp(h);
+			var left = cdLeft(h, 'rest', cfg.restCooldown);
+			if (left > 0) {
+				if (warnOnce(h, 'rest')) reply(ctx, 'костёр ещё не разгорелся: ' + fmtSec(left));
+				return;
+			}
+			if (h.hp >= mh) {
+				reply(ctx, 'герой полон сил, отдых не нужен · ' + hpStr(h) + e.note);
+				return;
+			}
+			startCd(h, 'rest');
+			h.hp = Math.min(mh, Math.max(h.hp, 0) + Math.round(mh * 0.6));
+			h.downUntil = 0;
+			changed();
+			reply(ctx, '🔥 привал у костра: ' + hpStr(h) + e.note);
+		};
+
+		H.potion = function (ctx) {
+			var e = ensureHero(ctx), h = e.hero, mh = maxHp(h);
+			if (h.potions <= 0) {
+				reply(ctx, 'зелий нет. Купить — !купить зелье (' + price(C.potionPrice) + ' 💰)' + e.note);
+				return;
+			}
+			if (h.hp >= mh) {
+				reply(ctx, 'здоровье и так полное · ' + hpStr(h));
+				return;
+			}
+			h.potions--;
+			h.hp = mh;
+			h.downUntil = 0;
+			changed();
+			log('info', '🧪 ' + h.name + ' выпил зелье');
+			reply(ctx, '🧪 глоток — и как новенький! ' + hpStr(h) + ' · зелий: ' + h.potions);
+		};
+
+		function price(base) {
+			return Math.max(1, Math.round(base * buffMul('shopMul')));
+		}
+
+		H.shop = function (ctx) {
+			var e = ensureHero(ctx), h = e.hero, parts = ['🧪 зелье — ' + price(C.potionPrice) + ' 💰'];
+			if (h.weapon < C.weapons.length - 1)
+				parts.push('⚔ оружие: ' + C.weapons[h.weapon + 1] + ' — ' + price(C.weaponPrice[h.weapon + 1]) + ' 💰');
+			if (h.armor < C.armors.length - 1)
+				parts.push('🛡 броня: ' + C.armors[h.armor + 1] + ' — ' + price(C.armorPrice[h.armor + 1]) + ' 💰');
+			reply(ctx, 'лавка: ' + parts.join(' · ') + ' · у тебя ' + h.gold + ' 💰. Купить: !купить зелье / оружие / броню' + e.note);
+		};
+
+		H.buy = function (ctx, args) {
+			var what = norm(args[0]), e = ensureHero(ctx), h = e.hero, cost;
+			var kind = /^(зел|pot|хил)/.test(what) ? 'potion'
+				: /^(оруж|меч|wea|клин)/.test(what) ? 'weapon'
+				: /^(брон|доспе|arm|лат)/.test(what) ? 'armor' : '';
+			if (!kind) return H.shop(ctx);
+			if (kind === 'potion') {
+				cost = price(C.potionPrice);
+				var n = clamp(parseInt(args[1], 10) || 1, 1, 10);
+				if (h.gold < cost * n) n = Math.floor(h.gold / cost);
+				if (n < 1) return reply(ctx, 'зелье стоит ' + cost + ' 💰, у тебя ' + h.gold);
+				h.gold -= cost * n;
+				h.potions += n;
+				changed();
+				return reply(ctx, 'куплено зелий: ' + n + ' (−' + cost * n + ' 💰). Всего 🧪 ' + h.potions + ' · 💰 ' + h.gold);
+			}
+			var lvl = kind === 'weapon' ? h.weapon : h.armor;
+			var names = kind === 'weapon' ? C.weapons : C.armors;
+			if (lvl >= names.length - 1) return reply(ctx, 'у тебя уже лучшее: ' + names[lvl]);
+			cost = price((kind === 'weapon' ? C.weaponPrice : C.armorPrice)[lvl + 1]);
+			if (h.gold < cost) return reply(ctx, names[lvl + 1] + ' стоит ' + cost + ' 💰, у тебя ' + h.gold + '. Сходи в !поход');
+			var ratio = h.hp / maxHp(h);
+			h.gold -= cost;
+			if (kind === 'weapon') h.weapon++; else h.armor++;
+			if (h.hp > 0) h.hp = Math.max(1, Math.round(maxHp(h) * ratio));
+			changed();
+			log('info', '🛒 ' + h.name + ' купил: ' + names[lvl + 1]);
+			reply(ctx, 'новинка — ' + names[lvl + 1] + '! ⚔ ' + atk(h) + ' 🛡 ' + def(h) + ' · ' + hpStr(h) + ' · 💰 ' + h.gold);
+		};
+
+		H.top = function (ctx) {
+			var h = heroOf(ctx);
+			if (h) {
+				if (cdLeft(h, 'top', 30) > 0) return;
+				startCd(h, 'top');
+			}
+			var list = topHeroes(5);
+			if (!list.length) return reply(ctx, 'героев пока нет — стань первым: !герой');
+			reply(ctx, '🏆 ' + list.map(function (x, i) {
+				return (i + 1) + '. ' + x.name + ' ' + cls(x).icon + ' ур. ' + x.level;
+			}).join(' · '));
+		};
+
+		/* ---------------- дуэли */
+		H.duel = function (ctx, args) {
+			var e = ensureHero(ctx), h = e.hero;
+			if (!args[0]) return reply(ctx, 'кого вызываем? Пример: !дуэль Ник 50 (ставка необязательна)');
+			if (isDown(h)) return downWarn(ctx, h);
+			var target = findHeroByName(args[0], ctx.service);
+			if (!target) return reply(ctx, 'героя «' + String(args[0]).replace(/^@/, '') + '» нет. Пусть сначала напишет !герой');
+			if (target.key === h.key) return reply(ctx, 'с собой драться — только в зеркале 🪞');
+			var left = cdLeft(h, 'duel', cfg.duelCooldown);
+			if (left > 0) {
+				if (warnOnce(h, 'duel')) reply(ctx, 'следующий вызов через ' + fmtSec(left));
+				return;
+			}
+			checkRevive(target);
+			if (isDown(target)) return reply(ctx, target.name + ' сейчас без сознания — нечестно');
+			var stake = Math.max(0, parseInt(args[1], 10) || 0);
+			if (stake > h.gold) return reply(ctx, 'ставка больше твоего золота (' + h.gold + ' 💰)');
+			if (stake > target.gold) return reply(ctx, 'у ' + target.name + ' столько нет (' + target.gold + ' 💰)');
+			startCd(h, 'duel');
+			S.duels[target.key] = { from: h.key, stake: stake, expires: now() + 60000 };
+			log('duel', '⚔ ' + h.name + ' вызывает ' + target.name + (stake ? ' (ставка ' + stake + ' 💰)' : ''));
+			say(target.service, '@' + target.name + ' ' + h.name + ' (' + cls(h).icon + ' ур. ' + h.level + ') вызывает тебя на дуэль' +
+				(stake ? ', ставка ' + stake + ' 💰' : '') + '! !принять или !отказ — 60 с');
+			changed();
+		};
+
+		H.accept = function (ctx) {
+			var h = heroOf(ctx);
+			var d = h && S.duels[h.key];
+			if (!d) return;
+			delete S.duels[h.key];
+			var a = S.heroes[d.from];
+			if (!a) return;
+			checkRevive(a);
+			if (isDown(h) || isDown(a)) return reply(ctx, 'дуэль сорвалась: кто-то из бойцов без сознания');
+			var stake = Math.min(d.stake, a.gold, h.gold);
+			var wa = 0, wb = 0, rounds = [];
+			while (wa < 2 && wb < 2) {
+				var ra = atk(a) * (0.7 + rnd() * 0.6) + def(a) * 0.5 + (rnd() < cls(a).crit ? atk(a) : 0);
+				var rb = atk(h) * (0.7 + rnd() * 0.6) + def(h) * 0.5 + (rnd() < cls(h).crit ? atk(h) : 0);
+				if (ra >= rb) wa++; else wb++;
+				rounds.push(ra >= rb ? 'A' : 'B');
+			}
+			var win = wa > wb ? a : h, lose = wa > wb ? h : a;
+			var r = addXp(win, 15 + lose.level * 2);
+			addXp(lose, 5);
+			if (stake) {
+				lose.gold -= stake;
+				win.gold += stake;
+			}
+			win.duelsWon++;
+			S.stats.duels++;
+			var score = Math.max(wa, wb) + ':' + Math.min(wa, wb);
+			var text = '⚔ Дуэль ' + a.name + ' vs ' + h.name + ' — ' + score + ', побеждает ' + win.name + '! +' + r.amount + ' XP' +
+				(stake ? ', +' + stake + ' 💰' : '') + levelNote(win, r);
+			log('duel', '🏅 ' + win.name + ' победил ' + lose.name + ' в дуэли (' + score + ')');
+			say(ctx.service, text);
+			if (a.service !== ctx.service) say(a.service, text);
+			if (stake >= 100) live('Дуэль: ' + win.name + ' победил!', 'Выигрыш ' + stake + ' золота у ' + lose.name);
+			changed();
+		};
+
+		H.decline = function (ctx) {
+			var h = heroOf(ctx);
+			var d = h && S.duels[h.key];
+			if (!d) return;
+			delete S.duels[h.key];
+			var a = S.heroes[d.from];
+			if (a) say(a.service, '@' + a.name + ' ' + h.name + ' отказался от дуэли 🐔');
+			changed();
+		};
+
+		/* ---------------- рейд-босс */
+		function activeHeroes() {
+			var t = now() - cfg.activeMinutes * 60000, list = [];
+			for (var k in S.heroes) if (S.heroes[k].lastSeen >= t) list.push(S.heroes[k]);
+			return list;
+		}
+
+		function spawnBoss(bossId, reason) {
+			if (S.boss) return false;
+			var act = activeHeroes();
+			var avg = act.length ? act.reduce(function (s, h) { return s + h.level; }, 0) / act.length : 1;
+			var base = null;
+			if (bossId) C.bosses.forEach(function (b) { if (b.id === bossId) base = b; });
+			if (!base) {
+				var idx = clamp(Math.floor(avg / 3) + rint(-1, 2), 0, C.bosses.length - 1);
+				base = C.bosses[idx];
+			}
+			var maxHpB = Math.round(base.hp * (0.5 + 0.35 * Math.max(1, act.length)) * (1 + (avg - 1) * 0.15));
+			var t = now();
+			S.boss = {
+				id: base.id, name: base.name, icon: base.icon, intro: base.intro,
+				hp: maxHpB, maxHp: maxHpB, atk: Math.round(base.atk * 0.7 + avg * 2),
+				startedAt: t, endsAt: t + cfg.bossDuration * 1000,
+				nextAttackAt: t + cfg.bossAttackEvery * 1000,
+				nextSummaryAt: t + cfg.summaryEvery * 1000,
+				damage: dict(), hits: [], lastHitter: '', reason: reason || '', hitsSinceSummary: 0,
+			};
+			broadcast(base.icon + ' РЕЙД! ' + base.name + ' ' + base.intro + (reason ? ' (' + reason + ')' : '') +
+				' ❤ ' + maxHpB + '. Все в бой: !удар и !навык — у вас ' + fmtSec(cfg.bossDuration) + '!');
+			live('Рейд-босс: ' + base.name, base.intro + ' Пишите !удар');
+			log('boss', base.icon + ' Появился босс: ' + base.name + ' (❤ ' + maxHpB + ')');
+			changed();
+			return true;
+		}
+
+		function bossDamage(key, name, dmg, label, crit) {
+			var b = S.boss;
+			if (!b || dmg <= 0) return;
+			dmg = Math.round(dmg);
+			b.hp -= dmg;
+			var rec = b.damage[key] || (b.damage[key] = { name: name, dmg: 0, heal: 0 });
+			rec.dmg += dmg;
+			rec.name = name;
+			b.hits.unshift({ name: name, dmg: dmg, label: label || '', crit: !!crit, ts: now() });
+			if (b.hits.length > 8) b.hits.length = 8;
+			b.lastHitter = name;
+			b.hitsSinceSummary++;
+			changed();
+			if (b.hp <= 0) finishBoss(true);
+		}
+
+		function bossTop(n) {
+			var b = S.boss, arr = [];
+			if (!b) return arr;
+			for (var k in b.damage) arr.push({ key: k, name: b.damage[k].name, dmg: b.damage[k].dmg, heal: b.damage[k].heal });
+			arr.sort(function (x, y) { return (y.dmg + y.heal / 2) - (x.dmg + x.heal / 2); });
+			return n ? arr.slice(0, n) : arr;
+		}
+
+		function needBoss(ctx) {
+			if (S.boss) return true;
+			var h = heroOf(ctx);
+			if (h && cdLeft(h, 'noboss', 60) <= 0) {
+				startCd(h, 'noboss');
+				reply(ctx, 'сейчас нет босса. Следующий рейд — ' + (cfg.bossInterval ? 'через ' + fmtSec((S.nextBossAt - now()) / 1000) : 'по команде стримера') +
+					'. Пока можно в !поход');
+			}
+			return false;
+		}
+
+		H.hit = function (ctx) {
+			if (!needBoss(ctx)) return;
+			var e = ensureHero(ctx), h = e.hero;
+			if (isDown(h)) return downWarn(ctx, h);
+			if (cdLeft(h, 'hit', cfg.hitCooldown) > 0) return; // в рейде молчим, чтобы не спамить
+			startCd(h, 'hit');
+			var crit = rnd() < cls(h).crit;
+			var dmg = atk(h) * (0.8 + rnd() * 0.4) * (crit ? 2 : 1) * buffMul('dmgMul');
+			if (e.note) reply(ctx, 'в бой!' + e.note);
+			bossDamage(h.key, h.name, dmg, crit ? 'крит!' : '', crit);
+		};
+
+		H.skill = function (ctx) {
+			if (!needBoss(ctx)) return;
+			var e = ensureHero(ctx), h = e.hero, c = cls(h), b = S.boss;
+			if (isDown(h)) return downWarn(ctx, h);
+			var left = cdLeft(h, 'skill', cfg.skillCooldown);
+			if (left > 0) {
+				if (warnOnce(h, 'skill')) reply(ctx, c.skill.name + ' будет готов через ' + fmtSec(left));
+				return;
+			}
+			startCd(h, 'skill');
+			var m = buffMul('dmgMul'), a = atk(h);
+			if (h.cls === 'warrior') {
+				bossDamage(h.key, h.name, a * 2.5 * (0.9 + rnd() * 0.2) * m, c.skill.name);
+			} else if (h.cls === 'mage') {
+				bossDamage(h.key, h.name, a * 3.5 * (0.85 + rnd() * 0.3) * m, c.skill.name);
+			} else if (h.cls === 'ranger') {
+				var total = 0, crits = 0;
+				for (var i = 0; i < 3; i++) {
+					var cr = rnd() < c.crit + 0.2;
+					if (cr) crits++;
+					total += a * (0.8 + rnd() * 0.4) * (cr ? 2 : 1) * m;
+				}
+				bossDamage(h.key, h.name, total, c.skill.name + (crits ? ' ×' + crits + ' крит' : ''), crits > 0);
+			} else {
+				// жрец: лечит участников рейда и поднимает павших
+				var healed = 0, raised = 0;
+				for (var k in b.damage) {
+					var p = S.heroes[k];
+					if (!p) continue;
+					var mh = maxHp(p);
+					if (p.hp <= 0) { p.hp = Math.round(mh * 0.35); p.downUntil = 0; raised++; healed += p.hp; }
+					else { var add = Math.min(mh - p.hp, Math.round(mh * 0.35)); p.hp += add; healed += add; }
+				}
+				var heal = h.hp > 0 ? Math.min(maxHp(h) - h.hp, Math.round(maxHp(h) * 0.35)) : 0;
+				h.hp += heal;
+				healed += heal;
+				var rec = b.damage[h.key] || (b.damage[h.key] = { name: h.name, dmg: 0, heal: 0 });
+				rec.heal += healed;
+				log('boss', '✨ ' + h.name + ': Исцеление (+' + healed + ' HP' + (raised ? ', поднято: ' + raised : '') + ')');
+				bossDamage(h.key, h.name, a * m, c.skill.name);
+			}
+		};
+
+		H.boss = function (ctx) {
+			var h = heroOf(ctx);
+			if (h) {
+				if (cdLeft(h, 'bossinfo', 30) > 0) return;
+				startCd(h, 'bossinfo');
+			}
+			if (!S.boss) return needBoss(ctx);
+			reply(ctx, bossSummary());
+		};
+
+		function bossSummary() {
+			var b = S.boss;
+			var top = bossTop(3).map(function (x) { return x.name + ' ' + x.dmg; }).join(', ');
+			return b.icon + ' ' + b.name + ': ❤ ' + Math.max(0, b.hp) + '/' + b.maxHp + ' · осталось ' +
+				fmtSec((b.endsAt - now()) / 1000) + (top ? ' · лидеры: ' + top : ' · пишите !удар');
+		}
+
+		function bossAttack() {
+			var b = S.boss, list = [];
+			for (var k in b.damage) {
+				var h = S.heroes[k];
+				if (h && h.hp > 0) list.push(h);
+			}
+			if (!list.length) return;
+			for (var i = list.length - 1; i > 0; i--) {
+				var j = Math.floor(rnd() * (i + 1)) % (i + 1), t = list[i];
+				list[i] = list[j];
+				list[j] = t;
+			}
+			var hitList = list.slice(0, 3), bits = [];
+			hitList.forEach(function (h) {
+				var dmg = Math.max(4, Math.round(b.atk * (0.7 + rnd() * 0.6) - def(h)));
+				h.hp -= dmg;
+				if (h.hp <= 0) {
+					knockOut(h);
+					bits.push(h.name + ' 💀');
+					say(h.service, '@' + h.name + ' ' + b.icon + ' босс «' + b.name + '» отправил тебя в нокаут! !зелье — вернуться в бой');
+				} else {
+					bits.push(h.name + ' −' + dmg);
+				}
+			});
+			log('boss', b.icon + ' ' + pick(bossTaunts(b)) + ' Удар по: ' + bits.join(', '));
+		}
+
+		function bossTaunts(b) {
+			var base = null;
+			C.bosses.forEach(function (x) { if (x.id === b.id) base = x; });
+			return base ? base.taunts : ['…'];
+		}
+
+		function finishBoss(win) {
+			var b = S.boss;
+			if (!b) return;
+			S.boss = null;
+			var all = (function () {
+				var arr = [];
+				for (var k in b.damage) arr.push({ key: k, name: b.damage[k].name, dmg: b.damage[k].dmg, heal: b.damage[k].heal });
+				arr.sort(function (x, y) { return (y.dmg + y.heal / 2) - (x.dmg + x.heal / 2); });
+				return arr;
+			}());
+			var t = now();
+			S.nextBossAt = t + Math.max(1, cfg.bossInterval) * 60000;
+			// событие — между рейдами, но не сразу после боя
+			S.nextEventAt = Math.max(t + 60000, Math.min(Math.max(S.nextEventAt, t + 120000), t + (S.nextBossAt - t) / 2));
+
+			if (win) {
+				S.stats.bosses++;
+				var total = all.reduce(function (s, x) { return s + x.dmg + x.heal / 2; }, 0) || 1;
+				var xpPool = Math.round(b.maxHp * 0.25), goldPool = Math.round(b.maxHp * 0.15), n = 0;
+				all.forEach(function (x, i) {
+					var h = S.heroes[x.key];
+					if (!h) return;
+					var share = (x.dmg + x.heal / 2) / total;
+					addXp(h, 10 + Math.max(5, Math.round(xpPool * share)));
+					addGold(h, Math.max(5, Math.round(goldPool * share)) + (x.name === b.lastHitter ? 20 : 0));
+					if (i === 0) h.potions++;
+					h.bossDamage += x.dmg;
+					h.bossKills++;
+					n++;
+				});
+				var medals = ['🥇', '🥈', '🥉'];
+				var top = all.slice(0, 3).map(function (x, i) { return medals[i] + x.name + ' ' + x.dmg; }).join(' · ');
+				broadcast('🏆 ' + b.icon + ' Победа над боссом «' + b.name + '»! ' + (top ? 'Лучшие: ' + top + '. ' : '') +
+					'Добил — ' + b.lastHitter + '. Награда разделена между ' + n + ' ' + plural(n, 'героем', 'героями', 'героями') + '!');
+				live('Босс побеждён: ' + b.name, all.length ? 'MVP: ' + all[0].name + ' · героев в рейде: ' + all.length : 'Победа!');
+				log('boss', '🏆 Победа над боссом «' + b.name + '»! MVP: ' + (all[0] ? all[0].name : '—'));
+			} else {
+				all.forEach(function (x) {
+					var h = S.heroes[x.key];
+					if (h) addXp(h, 10);
+				});
+				broadcast('⌛ ' + b.icon + ' Босс «' + b.name + '» сбежал, у него оставалось ❤ ' + b.hp + '. Участники получают по 10 XP — в следующий раз!');
+				log('boss', '⌛ Босс «' + b.name + '» сбежал (❤ ' + b.hp + ')');
+			}
+			changed();
+		}
+
+		/* ---------------- события с голосованием */
+		function startVote(idx) {
+			if (S.vote) return false;
+			if (idx === undefined || idx === null || !C.events[idx]) {
+				var pool = [];
+				for (var i = 0; i < C.events.length; i++) if (S.lastEvents.indexOf(i) < 0) pool.push(i);
+				idx = pick(pool.length ? pool : [0]);
+			}
+			S.lastEvents.push(idx);
+			if (S.lastEvents.length > Math.min(5, C.events.length - 1)) S.lastEvents.shift();
+			var ev = C.events[idx];
+			S.vote = {
+				idx: idx, title: ev.title, text: ev.text,
+				options: ev.options.map(function (o) { return { label: o.label, votes: 0 }; }),
+				voters: dict(), endsAt: now() + cfg.voteDuration * 1000,
+			};
+			broadcast('📜 Событие «' + ev.title + '»: ' + ev.text + ' Голосуйте: ' +
+				ev.options.map(function (o, i) { return '!' + (i + 1) + ' ' + o.label; }).join(' · ') + ' (' + fmtSec(cfg.voteDuration) + ')');
+			live('Событие: ' + ev.title, ev.text);
+			log('vote', '📜 Событие: ' + ev.title);
+			changed();
+			return true;
+		}
+
+		function castVote(ctx, n) {
+			var v = S.vote;
+			if (!v || n < 1 || n > v.options.length) return;
+			var h = heroOf(ctx);
+			if (!h) {
+				h = newHero(ctx, 'warrior');
+				log('hero', '🆕 ' + h.name + ' вступает в игру (голосованием)');
+			}
+			var prev = v.voters[h.key];
+			if (prev === n - 1) return;
+			if (prev !== undefined) v.options[prev].votes--;
+			v.voters[h.key] = n - 1;
+			v.options[n - 1].votes++;
+			changed();
+		}
+
+		function applyEffect(eff, keys) {
+			if (!eff) return '';
+			var heroes = keys.map(function (k) { return S.heroes[k]; }).filter(Boolean);
+			switch (eff.type) {
+				case 'buff':
+					var b = addBuff(eff.buff);
+					log('buff', '✨ Эффект «' + b.name + '»: ' + buffDesc(b));
+					return 'Эффект «' + b.name + '» на ' + eff.buff.minutes + ' мин: ' + buffDesc(b) + '.';
+				case 'reward':
+					var bits = [], xpShown = 0;
+					heroes.forEach(function (h) {
+						if (eff.xp) xpShown = addXp(h, eff.xp).amount;
+						if (eff.gold) addGold(h, eff.gold);
+						if (eff.potion) h.potions += eff.potion;
+						if (eff.heal) { h.hp = Math.min(maxHp(h), Math.max(h.hp, 0) + Math.round(maxHp(h) * eff.heal)); h.downUntil = 0; }
+					});
+					if (eff.xp) bits.push('+' + (xpShown || eff.xp) + ' XP');
+					if (eff.gold) bits.push((eff.gold > 0 ? '+' : '−') + Math.abs(eff.gold) + ' 💰');
+					if (eff.potion) bits.push('+🧪');
+					if (eff.heal) bits.push(eff.heal >= 1 ? 'полное исцеление' : '+' + Math.round(eff.heal * 100) + '% HP');
+					return bits.length ? bits.join(', ') + ' голосовавшим.' : '';
+				case 'hurt':
+					heroes.forEach(function (h) {
+						if (h.hp > 0) h.hp = Math.max(1, h.hp - Math.round(maxHp(h) * eff.pct));
+					});
+					return '−' + Math.round(eff.pct * 100) + '% HP голосовавшим.';
+				case 'gamble':
+					return rnd() < eff.chance ? 'Удача! ' + applyEffect(eff.win, keys) : 'Неудача! ' + applyEffect(eff.lose, keys);
+				case 'boss':
+					return '';
+				default:
+					return '';
+			}
+		}
+
+		function finishVote() {
+			var v = S.vote;
+			if (!v) return;
+			S.vote = null;
+			S.stats.events++;
+			S.nextEventAt = now() + Math.max(1, cfg.eventInterval) * 60000;
+			var total = 0, best = [], max = -1;
+			v.options.forEach(function (o, i) {
+				total += o.votes;
+				if (o.votes > max) { max = o.votes; best = [i]; }
+				else if (o.votes === max) best.push(i);
+			});
+			if (!total) {
+				broadcast('📜 Никто не проголосовал — событие «' + v.title + '» прошло мимо.');
+				log('vote', '📜 «' + v.title + '»: без голосов');
+				changed();
+				return;
+			}
+			var win = pick(best), opt = C.events[v.idx].options[win];
+			var winners = [], others = [];
+			for (var k in v.voters) (v.voters[k] === win ? winners : others).push(k);
+			var res = applyEffect(opt.effect, winners);
+			others.forEach(function (k) { if (S.heroes[k]) addXp(S.heroes[k], 5); });
+			broadcast('📜 «' + v.title + '»: выбрали «' + opt.label + '» (' + max + ' из ' + total + '). ' + opt.result + (res ? ' ' + res : ''));
+			log('vote', '📜 «' + v.title + '» → ' + opt.label);
+			if (opt.effect && opt.effect.type === 'boss') spawnBoss(opt.effect.bossId, 'по итогам голосования');
+			changed();
+		}
+
+		/* ---------------- админ-команды */
+		function isAdmin(ctx) {
+			var roles = (ctx.roles || []).map(norm);
+			for (var i = 0; i < ADMIN_ROLES.length; i++) if (roles.indexOf(ADMIN_ROLES[i]) >= 0) return true;
+			var list = String(cfg.admins || '').split(',').map(norm).filter(Boolean);
+			return list.indexOf(norm(ctx.name)) >= 0;
+		}
+
+		H.raid = function (ctx, args) {
+			if (!isAdmin(ctx)) return;
+			var id = null, q = norm(args.join(' '));
+			if (q) C.bosses.forEach(function (b) { if (norm(b.name).indexOf(q) >= 0 || b.id === q) id = b.id; });
+			if (!spawnBoss(id, 'вызвал ' + ctx.name)) reply(ctx, 'босс уже на поле боя!');
+		};
+
+		H.event = function (ctx) {
+			if (!isAdmin(ctx)) return;
+			if (!startVote()) reply(ctx, 'голосование уже идёт');
+		};
+
+		// !рпг пауза | старт | сброс-кулдаунов
+		function adminRpg(ctx, args) {
+			var a = norm(args[0]);
+			if (!isAdmin(ctx) || !a) return false;
+			if (/^(пауза|pause|стоп|stop)/.test(a)) {
+				S.paused = true;
+				changed();
+				broadcast('⏸ Игра на паузе. Вернёмся скоро!');
+				return true;
+			}
+			if (/^(старт|start|play|продолж)/.test(a)) {
+				S.paused = false;
+				var t = now();
+				S.nextBossAt = Math.max(S.nextBossAt, t + 60000);
+				S.nextEventAt = Math.max(S.nextEventAt, t + 60000);
+				changed();
+				broadcast('▶ Игра продолжается! Команды: !rpg');
+				return true;
+			}
+			return false;
+		}
+
+		/* ================================================= вход */
+		function onMessage(m) {
+			if (!m || !m.text) return;
+			var text = String(m.text).trim();
+			var ctx = {
+				service: m.service || 'Chat', userId: m.userId || '', name: String(m.name || 'Аноним').trim() || 'Аноним',
+				roles: m.roles || [],
+			};
+			// сообщения самого бота (на всякий случай: они не начинаются с «!»)
+			if (cfg.tag && text.indexOf(cfg.tag) === 0) return;
+
+			// «1» / «2» / «3» без восклицательного знака во время голосования
+			if (S.vote && !S.paused && cfg.voteWithoutPrefix && /^[1-9]$/.test(text)) {
+				castVote(ctx, +text);
+				return;
+			}
+			if (text.charAt(0) !== '!') return;
+			var parts = text.slice(1).trim().split(/\s+/);
+			var name = norm(parts.shift());
+			if (!name) return;
+
+			if (/^[1-9]$/.test(name)) {
+				if (!S.paused) castVote(ctx, +name);
+				return;
+			}
+			var cmd = CMD[name];
+			if (!cmd) return;
+			if (cmd === 'help' && parts.length && adminRpg(ctx, parts)) return;
+			if (S.paused) {
+				if (cmd === 'help' && heroOf(ctx) && cdLeft(heroOf(ctx), 'paused', 60) <= 0) {
+					startCd(heroOf(ctx), 'paused');
+					reply(ctx, 'игра на паузе ⏸');
+				}
+				return;
+			}
+			try {
+				H[cmd](ctx, parts);
+			} catch (err) {
+				if (out.error) out.error(err);
+			}
+		}
+
+		function onDonation(d) {
+			if (!d || S.paused) return;
+			var amount = Number(d.amount);
+			if (!(amount > 0)) return;
+			var name = String(d.name || 'Аноним');
+			var hero = findHeroByName(name);
+			if (S.boss) {
+				var dmg = Math.round(amount * cfg.donationDamage * buffMul('dmgMul'));
+				if (dmg <= 0) return;
+				var b = S.boss;
+				broadcast('💸 Донат-удар от ' + name + ': −' + dmg + ' ❤ боссу «' + b.name + '»!');
+				log('boss', '💸 ' + name + ': ' + dmg + ' урона донатом');
+				bossDamage(hero ? hero.key : 'donor:' + norm(name), hero ? hero.name : name, dmg, 'донат');
+				return;
+			}
+			if (cfg.bossOnDonation > 0 && amount >= cfg.bossOnDonation) {
+				spawnBoss(null, 'призван донатом ' + name);
+				return;
+			}
+			var buff = addBuff({ name: 'Щедрость мецената', goldMul: 1.25, minutes: cfg.donationBuffMinutes });
+			if (hero) addXp(hero, Math.min(100, Math.round(amount / 5)));
+			broadcast('💸 Спасибо, ' + name + '! «' + buff.name + '»: ' + buffDesc(buff) + ' всем на ' + cfg.donationBuffMinutes + ' мин.');
+			log('buff', '💸 ' + name + ': «Щедрость мецената»');
+		}
+
+		function tick() {
+			var t = now();
+			// дуэли, которые никто не принял
+			for (var k in S.duels) if (S.duels[k].expires <= t) { delete S.duels[k]; changed(); }
+			// истёкшие баффы
+			var before = S.buffs.length;
+			S.buffs = S.buffs.filter(function (b) { return b.until > t; });
+			if (S.buffs.length !== before) changed();
+
+			if (!S.paused) {
+				var b = S.boss;
+				if (b) {
+					if (t >= b.endsAt) finishBoss(false);
+					else {
+						if (t >= b.nextAttackAt) {
+							b.nextAttackAt = t + cfg.bossAttackEvery * 1000;
+							bossAttack();
+						}
+						if (S.boss && t >= b.nextSummaryAt) {
+							b.nextSummaryAt = t + cfg.summaryEvery * 1000;
+							if (b.hitsSinceSummary > 0) broadcast(bossSummary());
+							else broadcast(b.icon + ' Босс «' + b.name + '» всё ещё здесь (❤ ' + b.hp + ')! Пишите !удар — осталось ' + fmtSec((b.endsAt - t) / 1000));
+							b.hitsSinceSummary = 0;
+						}
+					}
+				}
+				if (S.vote && t >= S.vote.endsAt) finishVote();
+
+				if (!S.boss && !S.vote) {
+					var act = activeHeroes().length;
+					if (cfg.bossInterval > 0 && t >= S.nextBossAt) {
+						if (act > 0) spawnBoss(null, '');
+						else S.nextBossAt = t + 60000;
+					} else if (cfg.eventInterval > 0 && t >= S.nextEventAt) {
+						if (act > 0) startVote();
+						else S.nextEventAt = t + 60000;
+					}
+				}
+			}
+
+			if (S.dirty && t - S.lastSave > 10000 && out.save) {
+				S.lastSave = t;
+				S.dirty = false;
+				out.save(serialize());
+			}
+		}
+
+		/* ================================================= сохранение */
+		function serialize() {
+			var heroes = {};
+			for (var k in S.heroes) heroes[k] = S.heroes[k];
+			return JSON.stringify({
+				v: SAVE_VERSION, savedAt: now(), heroes: heroes, stats: S.stats,
+				buffs: S.buffs, lastEvents: S.lastEvents,
+			});
+		}
+
+		function load(data) {
+			try {
+				var o = typeof data === 'string' ? JSON.parse(data) : data;
+				if (!o || o.v !== SAVE_VERSION) return false;
+				S.heroes = dict();
+				Object.keys(o.heroes || {}).forEach(function (k) {
+					var h = o.heroes[k];
+					if (!h || typeof h !== 'object' || !C.classes[h.cls]) return;
+					h.cd = h.cd || {};
+					h.cdw = h.cdw || {};
+					['level', 'xp', 'hp', 'gold', 'potions', 'weapon', 'armor'].forEach(function (f) {
+						h[f] = Number(h[f]) || 0;
+					});
+					h.level = Math.max(1, h.level);
+					h.weapon = clamp(h.weapon, 0, C.weapons.length - 1);
+					h.armor = clamp(h.armor, 0, C.armors.length - 1);
+					h.key = k;
+					S.heroes[k] = h;
+				});
+				if (o.stats) for (var s in S.stats) S.stats[s] = Number(o.stats[s]) || 0;
+				S.buffs = Array.isArray(o.buffs) ? o.buffs.filter(function (b) { return b && b.until > now(); }) : [];
+				S.lastEvents = Array.isArray(o.lastEvents) ? o.lastEvents.filter(function (i) { return C.events[i]; }) : [];
+				return true;
+			} catch (e) {
+				return false;
+			}
+		}
+
+		/* ================================================= для оверлея */
+		function topHeroes(n) {
+			var arr = [];
+			for (var k in S.heroes) arr.push(S.heroes[k]);
+			arr.sort(function (a, b) { return b.level - a.level || b.xp - a.xp || b.gold - a.gold; });
+			return arr.slice(0, n);
+		}
+
+		function view() {
+			var t = now(), b = S.boss, v = S.vote;
+			var total = v ? v.options.reduce(function (s, o) { return s + o.votes; }, 0) : 0;
+			var heroCount = Object.keys(S.heroes).length;
+			return {
+				paused: S.paused,
+				heroCount: heroCount,
+				active: activeHeroes().length,
+				stats: S.stats,
+				boss: b ? {
+					name: b.name, icon: b.icon, intro: b.intro, hp: Math.max(0, b.hp), maxHp: b.maxHp,
+					pct: Math.max(0, b.hp) / b.maxHp, left: Math.max(0, (b.endsAt - t) / 1000),
+					top: bossTop(3), hits: b.hits.slice(0, 5), fighters: Object.keys(b.damage).length,
+				} : null,
+				vote: v ? {
+					title: v.title, text: v.text, left: Math.max(0, (v.endsAt - t) / 1000), total: total,
+					options: v.options.map(function (o, i) {
+						return { n: i + 1, label: o.label, votes: o.votes, pct: total ? o.votes / total : 0 };
+					}),
+				} : null,
+				buffs: S.buffs.filter(function (x) { return x.until > t; }).map(function (x) {
+					return { name: x.name, desc: buffDesc(x), left: (x.until - t) / 1000 };
+				}),
+				top: topHeroes(5).map(function (h) {
+					return { name: h.name, icon: cls(h).icon, cls: cls(h).name, level: h.level, gold: h.gold, down: h.hp <= 0 };
+				}),
+				feed: S.feed.slice(0, 8),
+				nextBossIn: cfg.bossInterval > 0 && !b ? Math.max(0, (S.nextBossAt - t) / 1000) : null,
+				nextEventIn: cfg.eventInterval > 0 && !v ? Math.max(0, (S.nextEventAt - t) / 1000) : null,
+			};
+		}
+
+		return {
+			onMessage: onMessage,
+			onDonation: onDonation,
+			tick: tick,
+			view: view,
+			serialize: serialize,
+			load: load,
+			spawnBoss: spawnBoss,
+			startVote: startVote,
+			config: cfg,
+			state: S,
+			_internal: { maxHp: maxHp, atk: atk, def: def, xpNeed: xpNeed, keyOf: keyOf },
+		};
+	}
+
+	return {
+		createGame: createGame,
+		DEFAULTS: DEFAULTS,
+		ALIASES: ALIASES,
+		content: C,
+		fmtSec: fmtSec,
+		version: '1.0.0',
+	};
+}));
