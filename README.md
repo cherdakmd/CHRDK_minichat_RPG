@@ -1,10 +1,28 @@
-# ⚔ Chat RPG — текстовая RPG прямо в чате стрима
+<div align="center">
 
-Зрители заводят героев, ходят в походы, дерутся на дуэлях, всем чатом бьют
-рейд-боссов и голосуют в сюжетных событиях. Бот **отвечает в тот же чат**
-(Twitch, VK Play Live, YouTube, Trovo, Kick, GoodGame… — всё, что подключено к MiniChat),
-а крупные моменты (рейд, победа, событие) появляются как **Live-события** в любой
-теме чата (темы и галерея превью — в [minichat_THEMES](https://github.com/cherdakmd/minichat_THEMES)).
+<img src="docs/cover.svg" alt="⚔ Chat RPG — текстовая RPG прямо в чате стрима" width="100%">
+
+**Текстовая RPG прямо в чате стрима: герои, походы, дуэли, рейд-боссы и сюжетные голосования.**
+
+Бот читает команды и **отвечает в тот же чат** (Twitch, VK Play Live, YouTube, Trovo, Kick,
+GoodGame… — всё, что подключено к [MiniChat](https://minichat.pro)), а крупные моменты (рейд,
+победа, событие) появляются как **Live-события** в любой теме чата
+(темы и галерея превью — в [minichat_THEMES](https://github.com/cherdakmd/minichat_THEMES)).
+
+![тесты](https://github.com/cherdakmd/CHRDK_minichat_RPG/actions/workflows/ci.yml/badge.svg)
+![релизы](https://img.shields.io/badge/релизы-Minichat--ChatRPG.zip-E5484D?style=for-the-badge)
+![лицензия](https://img.shields.io/badge/лицензия-MIT-F5A623?style=for-the-badge)
+![OBS](https://img.shields.io/badge/OBS-браузер--источник-302E31?style=for-the-badge)
+![MiniChat](https://img.shields.io/badge/MiniChat-API_4848-4F8CFF?style=for-the-badge)
+![демо](https://img.shields.io/badge/демо--режим-%3Fdemo%3D1-43AA8B?style=for-the-badge)
+
+**[💰 Донат — dalink.to/dedworkshop](https://dalink.to/dedworkshop)** ·
+**[🟣 Twitch — @dedworkshop](https://www.twitch.tv/dedworkshop)** ·
+**[✈️ Telegram — @cherdakmd](https://t.me/cherdakmd)**
+
+</div>
+
+---
 
 Работает через официальный локальный API MiniChat
 ([MiniChatAPI](https://github.com/MegaXa/MiniChatAPI)): ничего ставить не нужно —
@@ -26,7 +44,8 @@
 
 **Без OBS** можно открыть `index.html` в обычном браузере — игра работает, пока вкладка открыта.
 
-**Попробовать без MiniChat:** `index.html?demo=1` — демо-чат с ботами-зрителями.
+**Попробовать без MiniChat:** `index.html?demo=1` — демо-чат с ботами-зрителями
+(или запусти `python3 serve.py` — корень сразу откроет демо).
 
 ## 🎮 Команды зрителей
 
@@ -132,6 +151,19 @@ index.html?port=4848&bossInterval=15&eventInterval=8&donationDamage=2&side=left&
 - **Спам в чате** — ответы бота склеиваются в одно сообщение раз в 1,5 с; в рейде
   на каждый удар бот не отвечает, только сводка раз в 45 с.
 
+## 🗺 План развития
+
+- [ ] 🎛 Пульт для OBS (кнопки рейда и событий, игроки, настройки) + отдельный оверлей для зрителей
+- [ ] 💾 Надёжные сохранения: авто-резервные копии и/или мини-сервер с файлом прогресса
+- [ ] 🌐 Ответы по платформам: переключатели, «только чтение» для донат-сервисов
+- [ ] 🔗 Привязка одного героя к аккаунтам на разных платформах (`!привязать`)
+
+## 🫶 Поддержать автора
+
+[💰 **Донат**](https://dalink.to/dedworkshop) ·
+[🟣 **Twitch**](https://www.twitch.tv/dedworkshop) ·
+[✈️ **Telegram**](https://t.me/cherdakmd)
+
 ## Для разработчиков
 
 ```
@@ -145,6 +177,8 @@ index.html?port=4848&bossInterval=15&eventInterval=8&donationDamage=2&side=left&
 ├── js/ui.js            # запуск, настройки, отрисовка панели
 ├── fonts/              # Kurale + Inter (SIL OFL)
 ├── tests/              # тесты движка (node, без браузера)
+├── docs/cover.svg      # кавер этого README
+├── serve.py            # локальный просмотр (python3 serve.py)
 ├── NOTES.md            # заметки разработки и план дальнейшей работы
 └── .github/workflows/  # CI (тесты) и релизы по тегу v*
 ```
@@ -159,4 +193,3 @@ MIT — см. [LICENSE](LICENSE). Шрифты Kurale и Inter — SIL OFL.
 
 > Проект вырос из репозитория [minichat_THEMES](https://github.com/cherdakmd/minichat_THEMES)
 > (папка `ChatRPG/`, PR #5); история коммитов сохранена.
-
