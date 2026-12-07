@@ -4,7 +4,7 @@
 рейд-боссов и голосуют в сюжетных событиях. Бот **отвечает в тот же чат**
 (Twitch, VK Play Live, YouTube, Trovo, Kick, GoodGame… — всё, что подключено к MiniChat),
 а крупные моменты (рейд, победа, событие) появляются как **Live-события** в любой
-теме чата из этого репозитория.
+теме чата (темы и галерея превью — в [minichat_THEMES](https://github.com/cherdakmd/minichat_THEMES)).
 
 Работает через официальный локальный API MiniChat
 ([MiniChatAPI](https://github.com/MegaXa/MiniChatAPI)): ничего ставить не нужно —
@@ -12,10 +12,10 @@
 
 ## 🚀 Установка
 
-1. Скачай `Minichat-ChatRPG.zip` из [Releases](https://github.com/cherdakmd/minichat_THEMES/releases/latest)
+1. Скачай `Minichat-ChatRPG.zip` из [Releases](https://github.com/cherdakmd/CHRDK_minichat_RPG/releases/latest)
    и распакуй куда угодно (например, рядом с MiniChat).
 2. OBS → **Источники → + → Браузер** →
-   - ✅ **Локальный файл** → выбери `ChatRPG/index.html`;
+   - ✅ **Локальный файл** → выбери `index.html` из распакованной папки;
    - ширина **420**, высота **900** (панель прозрачная, лишнее место не видно).
 3. Запусти MiniChat (он должен быть подключён к чатам). Зелёная точка в шапке панели — связь есть.
 4. Напиши в чат `!герой маг` — бот ответит. Готово!
@@ -26,8 +26,7 @@
 
 **Без OBS** можно открыть `index.html` в обычном браузере — игра работает, пока вкладка открыта.
 
-**Попробовать без MiniChat:** `index.html?demo=1` — демо-чат с ботами-зрителями
-(есть и в галерее превью: `python3 preview/serve.py` → «⚔ Chat RPG»).
+**Попробовать без MiniChat:** `index.html?demo=1` — демо-чат с ботами-зрителями.
 
 ## 🎮 Команды зрителей
 
@@ -136,15 +135,28 @@ index.html?port=4848&bossInterval=15&eventInterval=8&donationDamage=2&side=left&
 ## Для разработчиков
 
 ```
-ChatRPG/
-├── index.html      # страница-источник для OBS
-├── style.css       # панель + демо-режим
-├── js/content.js   # классы, монстры, боссы, предметы, события — легко дополнять
-├── js/game.js      # движок (без DOM: на вход сообщения, на выход ответы)
-├── js/bridge.js    # подключение к MiniChat API (WebSocket / REST)
-├── js/demo.js      # демо-чат с ботами-зрителями
-├── js/ui.js        # запуск, настройки, отрисовка панели
-└── fonts/          # Kurale + Inter (SIL OFL)
+.
+├── index.html          # страница-источник для OBS
+├── style.css           # панель + демо-режим
+├── js/content.js       # классы, монстры, боссы, предметы, события — легко дополнять
+├── js/game.js          # движок (без DOM: на вход сообщения, на выход ответы)
+├── js/bridge.js        # подключение к MiniChat API (WebSocket / REST)
+├── js/demo.js          # демо-чат с ботами-зрителями
+├── js/ui.js            # запуск, настройки, отрисовка панели
+├── fonts/              # Kurale + Inter (SIL OFL)
+├── tests/              # тесты движка (node, без браузера)
+├── NOTES.md            # заметки разработки и план дальнейшей работы
+└── .github/workflows/  # CI (тесты) и релизы по тегу v*
 ```
 
-Тесты движка: `node .github/scripts/test_chatrpg.js` (запускаются в CI).
+Тесты движка: `node tests/test_chatrpg.js` (запускаются в CI).
+
+Релиз: тег `v*` → тесты → `Minichat-ChatRPG.zip` публикуется автоматически.
+
+## 📄 Лицензия
+
+MIT — см. [LICENSE](LICENSE). Шрифты Kurale и Inter — SIL OFL.
+
+> Проект вырос из репозитория [minichat_THEMES](https://github.com/cherdakmd/minichat_THEMES)
+> (папка `ChatRPG/`, PR #5); история коммитов сохранена.
+

@@ -1,0 +1,11 @@
+# Сборка релиза
+dist/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Редакторы
+.idea/
+.vscode/
+*.swp
