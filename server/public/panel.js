@@ -232,11 +232,16 @@ var GAME_FIELDS = [
 	['summonTarget', 'Сколько нужно для ритуала призыва'],
 	['summonPersonalCd', 'Перезарядка !зов, сек'],
 	['summonReward', 'Награда участникам ритуала, золото'],
+	['summonAnnounceEvery', 'Объявлять прогресс ритуала каждые N взносов (0 — только итог)'],
+	['greetNewHero', 'Приветствовать нового героя в чате'],
 ];
 var SERVER_FIELDS = [
 	['mcHost', 'Хост MiniChat'],
 	['mcPort', 'Порт MiniChat'],
 	['botName', 'Имя бота в чате (фильтр эха)'],
+	['sendInterval', 'Пауза между сообщениями бота, мс'],
+	['maxLen', 'Макс. длина сообщения бота'],
+	['rateLimitPerMin', 'Ответов в минуту на платформу (0 — без лимита)'],
 ];
 
 function renderSettings(st, force) {
@@ -272,7 +277,9 @@ function saveSettings() {
 			body.game[parts[1]] = (v !== '' && !isNaN(num)) ? num : v;
 			if (parts[1] === 'tag' && v === '') body.game.tag = '';
 		} else {
-			body.server[parts[1]] = (parts[1] === 'mcPort') ? (Number(v) || 4848) : v;
+			var num = Number(v);
+			var isNum = ['mcPort', 'sendInterval', 'maxLen', 'rateLimitPerMin'].indexOf(parts[1]) >= 0;
+			body.server[parts[1]] = (isNum && v !== '' && !isNaN(num)) ? num : v;
 		}
 	});
 	body.game.voteWithoutPrefix = $('set-voteWithoutPrefix').checked;

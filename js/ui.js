@@ -49,6 +49,8 @@
 		['summonTarget', 'Сколько нужно для ритуала', 'number'],
 		['summonPersonalCd', 'Перезарядка !зов, сек', 'number'],
 		['summonReward', 'Награда за ритуал, золото', 'number'],
+		['summonAnnounceEvery', 'Прогресс ритуала каждые N взносов (0 — только итог)', 'number'],
+		['greetNewHero', 'Приветствие новым героям в чате', 'bool'],
 		['side', 'Панель', 'select', [['right', 'справа'], ['left', 'слева']]],
 		['theme', 'Тема оформления', 'select', THEMES],
 		['scale', 'Масштаб панели', 'number'],

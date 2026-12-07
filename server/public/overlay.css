@@ -81,3 +81,101 @@ html, body {
 /* пауза/ожидание */
 .idle { text-align: center; font: 14px var(--font-title); color: var(--muted); opacity: .8; }
 .idle .paused { color: var(--gold); font-size: 17px; }
+
+/* ---------------------------------------------------------------- всплывашки */
+#toasts {
+  position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+  width: min(96vw, 420px); display: flex; flex-direction: column; gap: 7px;
+  z-index: 100; pointer-events: none;
+}
+.toast-pop {
+  display: flex; gap: 10px; align-items: center;
+  padding: 10px 14px; border-radius: 13px;
+  background: rgba(12, 9, 18, 0.92);
+  border: 1.5px solid var(--t-c, var(--gold));
+  box-shadow: 0 10px 30px rgba(0,0,0,.55), 0 0 18px var(--t-g, rgba(232,194,106,.35));
+  animation: toast-in .45s cubic-bezier(.2, 1.4, .4, 1) both, toast-out .4s ease-in 4.8s forwards;
+}
+.toast-pop .t-ico { font-size: 26px; flex: none; }
+.toast-pop .t-body { min-width: 0; }
+.toast-pop .t-title { font: 15.5px var(--font-title); color: var(--t-c, var(--gold)); }
+.toast-pop .t-text { font-size: 12.5px; color: var(--ink); opacity: .92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-16px) scale(.9); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(-10px) scale(.96); } }
+
+/* у каждого события свой вход */
+.toast-pop.t-boss   { animation: t-boss .6s cubic-bezier(.2, 1.3, .3, 1) both, toast-out .4s ease-in 4.8s forwards; }
+@keyframes t-boss {
+  0% { opacity: 0; transform: translateX(-70px); }
+  55% { opacity: 1; transform: translateX(8px); }
+  70% { transform: translateX(-4px); }
+  85% { transform: translateX(2px); }
+  100% { transform: translateX(0); }
+}
+.toast-pop.t-kill   { animation: t-kill .5s cubic-bezier(.2, 1.6, .4, 1) both, toast-out .4s ease-in 4.8s forwards; }
+@keyframes t-kill {
+  0% { opacity: 0; transform: scale(.4); }
+  60% { opacity: 1; transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+.toast-pop.t-ritual { animation: t-ritual .55s ease-out both, toast-out .4s ease-in 4.8s forwards; }
+@keyframes t-ritual {
+  0% { opacity: 0; transform: translateY(26px) rotate(-2.5deg); }
+  60% { opacity: 1; transform: translateY(-4px) rotate(1deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+.toast-pop.t-level  { animation: t-level .6s cubic-bezier(.3, 1.5, .4, 1) both, toast-out .4s ease-in 4.8s forwards; }
+@keyframes t-level {
+  0% { opacity: 0; transform: translateY(-34px); }
+  50% { opacity: 1; transform: translateY(6px); }
+  75% { transform: translateY(-4px); }
+  100% { transform: translateY(0); }
+}
+.toast-pop.t-vote   { animation: t-vote .5s ease-out both, toast-out .4s ease-in 4.8s forwards; }
+@keyframes t-vote {
+  0% { opacity: 0; transform: translateX(64px) rotate(2deg); }
+  100% { opacity: 1; transform: translateX(0) rotate(0); }
+}
+.toast-pop.t-hero   { animation: t-hero .55s ease-out both, toast-out .4s ease-in 4.8s forwards; }
+@keyframes t-hero {
+  0% { opacity: 0; transform: perspective(500px) rotateX(75deg); }
+  100% { opacity: 1; transform: perspective(500px) rotateX(0); }
+}
+.toast-pop.t-shop   { animation: t-shop .5s cubic-bezier(.2, 1.4, .4, 1) both, toast-out .4s ease-in 4.8s forwards; }
+@keyframes t-shop {
+  0% { opacity: 0; transform: scale(.5) rotate(-5deg); }
+  65% { opacity: 1; transform: scale(1.06) rotate(1.5deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+.toast-pop.t-duel   { animation: t-duel .5s ease-out both, toast-out .4s ease-in 4.8s forwards; }
+@keyframes t-duel {
+  0% { opacity: 0; transform: translate(-44px, 26px) rotate(4deg); }
+  100% { opacity: 1; transform: translate(0, 0) rotate(0); }
+}
+.toast-pop.t-donation { animation: t-donation .55s cubic-bezier(.3, 1.5, .5, 1) both, toast-out .4s ease-in 4.8s forwards; }
+@keyframes t-donation {
+  0% { opacity: 0; transform: translateY(-44px); }
+  45% { opacity: 1; transform: translateY(8px); }
+  70% { transform: translateY(-6px); }
+  88% { transform: translateY(2px); }
+  100% { transform: translateY(0); }
+}
+
+/* вспышка на весь экран (рейд, победа, ритуал) */
+#fx {
+  position: fixed; inset: 0; pointer-events: none; z-index: 90;
+  background: radial-gradient(ellipse at 50% 30%, var(--fx-c, rgba(229,72,77,.35)), transparent 65%);
+  opacity: 0;
+}
+#fx.flash { animation: fx-flash .9s ease-out both; }
+@keyframes fx-flash {
+  0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; }
+}
+
+/* кнопка включения звука (если браузер требует жест) */
+#sound-on {
+  position: fixed; right: 10px; top: 10px; z-index: 110;
+  border-radius: 999px; border: 1px solid var(--line); cursor: pointer;
+  background: rgba(12, 9, 18, 0.9); color: var(--gold);
+  font: 700 12px var(--font); padding: 6px 12px;
+}

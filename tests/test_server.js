@@ -321,6 +321,56 @@ function say(app, name, text, service, roles) {
 	});
 	await new Promise(function (r) { app2.close(); setTimeout(r, 50); });
 
+	await test('события оверлея: /api/state отдаёт журнал (макс 20)', async function () {
+		var app3 = await startApp(tmpDir());
+		try {
+			var st = await get(app3.base + '/api/state');
+			assert.ok(Array.isArray(st.events) && st.events.length === 0, 'журнал пуст на старте');
+			for (var i = 0; i < 30; i++) app3.game.onMessage({ service: 'Twitch', userId: 'ev' + i, name: 'Ev' + i, text: '!герой воин', roles: [] });
+			app3.game.onDonation({ service: 'DonationAlerts', name: 'Меценат', amount: 50, text: '' });
+			st = await get(app3.base + '/api/state');
+			var evs = st.events;
+			assert.equal(evs.length, 20, 'журнал ограничен 20: ' + evs.length);
+			assert.ok(evs.some(function (e) { return e.type === 'donation'; }), 'донат в журнале');
+			assert.ok(evs.every(function (e) { return e.ts > 0 && e.title && e.type; }), 'у событий type/title/ts');
+		} finally {
+			await new Promise(function (r) { app3.close(); setTimeout(r, 50); });
+		}
+	});
+
+	await test('bridge: rateLimiter — окно 60 с, лишние тексты копятся в дайджест', async function () {
+		var Bridge = require('../js/bridge.js');
+		var lim = Bridge.rateLimiter(2);
+		assert.equal(lim('Twitch', 0), true);
+		assert.equal(lim('Twitch', 1), true);
+		assert.equal(lim('Twitch', 2), false, 'третий за минуту — нет');
+		assert.equal(lim('VKPlay', 2), true, 'окна платформ раздельные');
+		assert.equal(lim('Twitch', 61000), true, 'через минуту снова можно');
+		assert.equal(Bridge.rateLimiter(0)('Twitch', 0), true, '0 — без лимита');
+
+		var sent = [];
+		var OrigWS = global.WebSocket;
+		global.WebSocket = function () { this.readyState = 1; this.send = function () {}; this.close = function () {}; };
+		try {
+			var b = new Bridge.MinichatBridge({
+				sendInterval: 1e9, rateLimitPerMin: 2, maxLen: 450,
+				onSent: function (s, msg) { sent.push(msg); },
+			});
+			// длинные тексты (~300 символов), чтобы склейка не объединяла их в одно сообщение
+			for (var i = 1; i <= 6; i++) b.reply('Twitch', 'текст ' + i + ' ' + 'фыва'.repeat(75));
+			for (var n = 0; n < 6; n++) b.flush();
+			assert.equal(sent.length, 2, 'по лимиту ушли только 2: ' + sent.length);
+			assert.equal(b.digests.Twitch.length, 4, 'остальные копятся в дайджесте');
+			b.limitOk = function () { return true; }; // окно освободилось
+			b.flush();
+			assert.equal(sent.length, 3, 'дайджест уходит одной сводкой');
+			assert.ok(/⚔ дайджест \(4\): текст 3/.test(sent[2]), 'формат дайджеста: ' + sent[2].slice(0, 60));
+			b.stop();
+		} finally {
+			global.WebSocket = OrigWS;
+		}
+	});
+
 	if (failures) {
 		console.log('\nПровалено тестов: ' + failures);
 		process.exit(1);

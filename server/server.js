@@ -31,6 +31,9 @@ var SERVER_DEFAULTS = {
 	sendVia: 'ws',         // 'ws' | 'rest' (POST /api MiniChat)
 	botName: '',           // имя, под которым бот пишет в чат (для фильтра эха)
 	platforms: {},         // «Сервис» -> { replies: true|false } — переключатели пульта
+	sendInterval: 1500,    // мс между отправками бота (склейка пачки)
+	maxLen: 450,           // макс. длина одного сообщения бота
+	rateLimitPerMin: 10,   // ответов в минуту на платформу (0 — без лимита; сверх — дайджест)
 };
 
 // сервисы, в чат которых писать нельзя (дублирует список моста — для пульта)
@@ -62,6 +65,7 @@ function createServer(opts) {
 	var sseClients = [];
 	var sentLog = []; // что бот написал в чаты (последние 25) — для пульта
 	var incomingLog = []; // что писали зрители (последние 30) — для пульта
+	var eventLog = [];  // события для всплывашек оверлея (последние 20)
 	var demoMode = !!opts.demo; // режим теста с ботами (переключается с пульта, не сохраняется)
 
 	function persistConfig() {
@@ -77,6 +81,7 @@ function createServer(opts) {
 			live: function (title, msg) { bridge.live(title, msg); },
 			log: function () {},
 			changed: function () {},
+			event: function (e) { eventLog.push(e); if (eventLog.length > 20) eventLog.shift(); },
 			save: function (json) { store.writeSave(json); },
 			error: function (e) { log('ошибка движка: ' + (e && e.message || e)); },
 		},
@@ -121,6 +126,9 @@ function createServer(opts) {
 			host: settings.mcHost,
 			port: settings.mcPort,
 			sendVia: settings.sendVia,
+			sendInterval: settings.sendInterval,
+			maxLen: settings.maxLen,
+			rateLimitPerMin: settings.rateLimitPerMin,
 			onMessage: handleIncoming,
 			onDonation: function (d) {
 				log('донат: ' + d.name + ' — ' + d.amount);
@@ -184,6 +192,7 @@ function createServer(opts) {
 			settings: { server: settings, game: game.config },
 			sentLog: sentLog,
 			incomingLog: incomingLog,
+			events: eventLog,
 			backups: store.listBackups(),
 			stats: game.state.stats,
 			version: ChatRPG.version,
@@ -236,8 +245,10 @@ function createServer(opts) {
 				if (body.game) for (var k in body.game) {
 					if (k in ChatRPG.DEFAULTS) game.config[k] = body.game[k];
 				}
-				var mcChanged = body.server && (body.server.mcHost !== undefined || body.server.mcPort !== undefined || body.server.sendVia !== undefined);
-				if (body.server) for (var k2 in SERVER_DEFAULTS) {
+			var mcChanged = ['mcHost', 'mcPort', 'sendVia', 'sendInterval', 'maxLen', 'rateLimitPerMin'].some(function (f) {
+				return body.server && body.server[f] !== undefined && String(body.server[f]) !== String(settings[f]);
+			});
+			if (body.server) for (var k2 in SERVER_DEFAULTS) {
 					if (body.server[k2] !== undefined) settings[k2] = body.server[k2];
 				}
 				persistConfig();
@@ -380,6 +391,7 @@ function createServer(opts) {
 			url: demoMode ? 'режим теста (боты)' : ('ws://' + settings.mcHost + ':' + settings.mcPort + '/Chat'),
 			demo: demoMode,
 			services: serviceInfo(),
+			events: eventLog,
 		}) + '\n\n';
 		sseClients = sseClients.filter(function (r) { return !r.destroyed && r.writableLength < 1e6; });
 		sseClients.forEach(function (r) { try { r.write(payload); } catch (e) { /* закроется сама */ } });
