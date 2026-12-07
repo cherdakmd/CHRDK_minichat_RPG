@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>⚔ Chat RPG — пульт</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon">⚔</span> Chat RPG <span class="brand-sub">пульт</span></div>
+    <div class="topbar-right">
+      <span id="status" class="status"><i class="dot d-off"></i><span id="status-text">connecting</span></span>
+      <a id="overlay-link" class="btn btn-ghost btn-sm" href="/overlay" target="_blank" title="Открыть оверлей для OBS">🖥 Оверлей</a>
+      <button id="pause-btn" class="btn btn-sm" title="Пауза игры">⏸ Пауза</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab t-active" data-tab="game">Игра</button>
+    <button class="tab" data-tab="players">Игроки <span id="players-count" class="tab-badge">0</span></button>
+    <button class="tab" data-tab="platforms">Платформы</button>
+    <button class="tab" data-tab="settings">Настройки</button>
+  </nav>
+
+  <!-- ====================================================== ИГРА -->
+  <section class="tab-section s-active" data-section="game">
+
+    <div class="card">
+      <div class="card-title">Рейд</div>
+      <div id="boss-frame" hidden>
+        <div class="boss-head">
+          <span id="boss-icon" class="boss-icon">👺</span>
+          <div class="boss-name">
+            <b id="boss-name">Босс</b>
+            <span id="boss-timer" class="muted">4:00</span>
+          </div>
+          <span id="boss-fighters" class="muted-sm"></span>
+        </div>
+        <div class="bar"><div id="boss-hp" class="bar-fill bar-hp"></div></div>
+        <div id="boss-top" class="boss-top"></div>
+      </div>
+      <div id="boss-empty" class="muted">Рейда нет. Босс появится сам — или призывайте.</div>
+      <div class="row">
+        <button id="raid-random" class="btn">⚔ Случайный босс</button>
+        <select id="raid-pick" class="select"></select>
+        <button id="raid-summon" class="btn btn-ghost">Призвать</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Событие и объявления</div>
+      <div id="vote-frame" hidden>
+        <b id="vote-title"></b>
+        <p id="vote-text" class="muted"></p>
+        <div id="vote-options"></div>
+        <div class="vote-foot"><span id="vote-total"></span><span id="vote-timer" class="muted"></span></div>
+      </div>
+      <div id="vote-empty" class="muted">Голосования нет.</div>
+      <div class="row">
+        <button id="event-start" class="btn">🎲 Начать голосование</button>
+      </div>
+      <div class="row">
+        <input id="announce-text" class="input" type="text" maxlength="400" placeholder="Объявление во все активные чаты…">
+        <button id="announce-send" class="btn btn-ghost">📢</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Летопись</div>
+      <div id="feed" class="feed"></div>
+      <div class="card-subtitle">Бот написал в чаты</div>
+      <div id="sent-log" class="feed feed-small"></div>
+    </div>
+
+  </section>
+
+  <!-- ====================================================== ИГРОКИ -->
+  <section class="tab-section" data-section="players">
+    <div class="card">
+      <div class="row">
+        <input id="hero-search" class="input" type="search" placeholder="Поиск игрока…">
+        <span id="heroes-meta" class="muted-sm"></span>
+      </div>
+      <div id="heroes-list" class="heroes"></div>
+    </div>
+  </section>
+
+  <!-- ====================================================== ПЛАТФОРМЫ -->
+  <section class="tab-section" data-section="platforms">
+    <div class="card">
+      <div class="card-title">Чаты</div>
+      <p class="muted-sm">Бот отвечает в тот чат, откуда пришла команда. Бродкасты (рейды, итоги
+      голосований, объявления) уходят во все включённые чаты, где кто-то писал за последние 30 минут.
+      Донат-сервисы (DonationAlerts, DonatePay, Boosty…) — только чтение, в них бот не пишет никогда.</p>
+      <div id="platforms-list"></div>
+    </div>
+  </section>
+
+  <!-- ====================================================== НАСТРОЙКИ -->
+  <section class="tab-section" data-section="settings">
+    <div class="card">
+      <div class="card-title">MiniChat и сервер</div>
+      <div id="server-settings" class="form-grid"></div>
+      <label class="check"><input type="checkbox" id="set-sendVia"> Отправлять через REST (POST /api) вместо WebSocket</label>
+    </div>
+    <div class="card">
+      <div class="card-title">Правила игры</div>
+      <div id="game-settings" class="form-grid"></div>
+      <label class="check"><input type="checkbox" id="set-voteWithoutPrefix"> Принимать «1», «2», «3» без «!» во время голосования</label>
+      <div class="row">
+        <button id="settings-save" class="btn">💾 Сохранить настройки</button>
+        <span id="settings-note" class="muted-sm"></span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Прогресс</div>
+      <p class="muted-sm">Герои хранятся на сервере: <code>saves/heroes.json</code>, ежедневные копии —
+      <code>saves/backups/</code>. Экспорт можно открыть на другой машине через «Импорт».</p>
+      <div class="row">
+        <a class="btn btn-ghost" href="/api/export" download="chatrpg-heroes.json">⬇ Экспорт</a>
+        <label class="btn btn-ghost file-label">⬆ Импорт<input type="file" id="import-file" accept=".json,application/json" hidden></label>
+        <button id="reset-progress" class="btn btn-danger">🗑 Сбросить прогресс</button>
+      </div>
+      <div id="backups-note" class="muted-sm"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">О программе</div>
+      <p class="muted-sm">Chat RPG <span id="ver"></span> · <a href="/classic" target="_blank">классическая версия для OBS без сервера</a> ·
+      <a href="https://github.com/cherdakmd/CHRDK_minichat_RPG" target="_blank">GitHub</a></p>
+    </div>
+  </section>
+
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="/panel.js"></script>
+</body>
+</html>

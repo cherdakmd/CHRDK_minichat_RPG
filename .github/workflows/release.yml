@@ -17,13 +17,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Тесты движка
-        run: node tests/test_chatrpg.js
+      - name: Тесты движка и сервера
+        run: |
+          node tests/test_chatrpg.js
+          node tests/test_server.js
 
       - name: Архив
         run: |
           mkdir -p dist
-          zip -r -9 dist/Minichat-ChatRPG.zip index.html style.css js fonts README.md NOTES.md
+          zip -r -9 dist/Minichat-ChatRPG.zip index.html style.css js fonts server start.bat start.sh serve.py README.md NOTES.md LICENSE docs
           cd dist && sha256sum Minichat-ChatRPG.zip > SHA256SUMS.txt
 
       - name: Публикация релиза

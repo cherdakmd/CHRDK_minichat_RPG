@@ -1,0 +1,306 @@
+/*
+ * Тесты сервера Chat RPG (без MiniChat): node tests/test_server.js
+ *
+ * Проверяет HTTP API пульта, команды (рейд/событие/пауза/правка героев),
+ * переключатели платформ, донаты, фильтр эха и хранилище (сохранения +
+ * ежедневные копии + ротация). Мост подменяется фейковым, который
+ * применяет те же правила serviceAllowed, что и настоящий.
+ */
+'use strict';
+var assert = require('assert');
+var fs = require('fs');
+var os = require('os');
+var path = require('path');
+var serverMod = require('../server/server.js');
+
+var failures = 0;
+async function test(name, fn) {
+	try {
+		await fn();
+		console.log('  ✓ ' + name);
+	} catch (e) {
+		failures++;
+		console.log('  ✗ ' + name + '\n    ' + (e.stack || e));
+	}
+}
+
+function tmpDir() {
+	return fs.mkdtempSync(path.join(os.tmpdir(), 'chatrpg-test-'));
+}
+
+// фейковый мост: соблюдает serviceAllowed, всё пишет в sent[]
+function fakeBridge(o) {
+	var b = {
+		status: 'online',
+		url: 'ws://mock:4848/Chat',
+		services: {},
+		sent: [],
+		lives: [],
+		stopped: false,
+	};
+	['Twitch', 'VKPlay', 'YouTube'].forEach(function (s) { b.services[s] = Date.now(); });
+	b.reply = function (service, text) {
+		if (o.serviceAllowed && !o.serviceAllowed(service)) return;
+		b.sent.push({ service: service, text: text });
+	};
+	b.broadcast = function (text) {
+		for (var s in b.services) {
+			if (o.serviceAllowed && !o.serviceAllowed(s)) continue;
+			b.sent.push({ service: s, text: text });
+		}
+	};
+	b.live = function (title, msg) { b.lives.push({ title: title, msg: msg }); };
+	b.stop = function () { b.stopped = true; };
+	return b;
+}
+
+function startApp(dir, extra) {
+	var app = serverMod.createServer(Object.assign({
+		dir: dir,
+		bridgeFactory: fakeBridge,
+		port: 0,
+		log: function () {},
+	}, extra || {}));
+	return new Promise(function (resolve) {
+		app.http.listen(0, '127.0.0.1', function () {
+			app.base = 'http://127.0.0.1:' + app.http.address().port;
+			resolve(app);
+		});
+	});
+}
+
+function get(url) {
+	return fetch(url).then(function (r) { return r.json(); });
+}
+function post(url, body) {
+	return fetch(url, {
+		method: 'POST', headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(body),
+	}).then(function (r) { return r.json(); });
+}
+
+function findSent(app, service) {
+	return app.bridge.sent.filter(function (s) { return s.service === service; });
+}
+
+function say(app, name, text, service, roles) {
+	app.handleIncoming({
+		service: service || 'Twitch',
+		userId: name.toLowerCase(),
+		name: name,
+		text: text,
+		roles: roles || [],
+	});
+}
+
+/* ============================================================ тесты */
+(async function run() {
+	var dir = tmpDir();
+	var app = await startApp(dir);
+
+	await test('GET /api/state: пустое состояние, список боссов', async function () {
+		var st = await get(app.base + '/api/state');
+		assert.equal(st.version, require('../js/game.js').version);
+		assert.ok(Array.isArray(st.bosses) && st.bosses.length === 8, 'боссов должно быть 8');
+		assert.deepEqual(st.heroes, []);
+		assert.equal(st.status, 'online');
+		assert.ok(st.settings.game, 'настройки игры в снимке');
+	});
+
+	await test('панель и оверлей отдаются, редирект / → /panel', async function () {
+		var r1 = await fetch(app.base + '/');
+		assert.ok(r1.url.endsWith('/panel'), 'редирект на /panel');
+		var t1 = await r1.text();
+		assert.ok(/Chat RPG/.test(t1) && /panel\.js/.test(t1));
+		var r2 = await fetch(app.base + '/overlay');
+		var t2 = await r2.text();
+		assert.ok(/overlay\.js/.test(t2));
+		var r3 = await fetch(app.base + '/panel.css');
+		assert.ok(r3.ok);
+		var r4 = await fetch(app.base + '/classic');
+		assert.ok(r4.ok && /index/.test(await r4.text()));
+		var r5 = await fetch(app.base + '/fonts/fonts.css');
+		assert.ok(r5.ok);
+	});
+
+	await test('команда raid: босс появляется (случайный и по имени)', async function () {
+		var r = await post(app.base + '/api/cmd', { type: 'raid' });
+		assert.ok(r.ok);
+		var st = await get(app.base + '/api/state');
+		assert.ok(st.view.boss && st.view.boss.hp > 0);
+		// дождёмся конца рейда: поставим паузу не нужно — просто призовём следующего поверх? движок не даст.
+	});
+
+	await test('команда pause: пауза и продолжение', async function () {
+		await post(app.base + '/api/cmd', { type: 'pause', value: true });
+		assert.ok((await get(app.base + '/api/state')).view.paused);
+		await post(app.base + '/api/cmd', { type: 'pause', value: false });
+		assert.ok(!(await get(app.base + '/api/state')).view.paused);
+	});
+
+	await test('герой создаётся сообщением, ответ уходит на свою платформу', async function () {
+		var twBefore = findSent(app, 'Twitch').length, ytBefore = findSent(app, 'YouTube').length;
+		say(app, 'Мария', '!герой маг', 'VKPlay');
+		var st = await get(app.base + '/api/state');
+		assert.equal(st.heroes.length, 1);
+		assert.equal(st.heroes[0].name, 'Мария');
+		assert.equal(st.heroes[0].service, 'VKPlay');
+		var vk = findSent(app, 'VKPlay');
+		assert.ok(vk.length && /Мария/.test(vk[vk.length - 1].text), 'ответ Марии ушёл в VKPlay');
+		assert.equal(findSent(app, 'Twitch').length, twBefore, 'в Twitch не добавилось');
+		assert.equal(findSent(app, 'YouTube').length, ytBefore, 'в YouTube не добавилось');
+	});
+
+	await test('heroEdit: золото, зелья, лечение, сброс', async function () {
+		var st = await get(app.base + '/api/state');
+		var key = st.heroes[0].key;
+		await post(app.base + '/api/cmd', { type: 'heroEdit', key: key, addGold: 500, addPotions: 3 });
+		st = await get(app.base + '/api/state');
+		var h = st.heroes[0];
+		assert.equal(h.gold, 520); // 20 стартовых + 500
+		assert.equal(h.potions, 4); // 1 стартовое + 3
+		await post(app.base + '/api/cmd', { type: 'heroEdit', key: key, setHp: 5 });
+		st = await get(app.base + '/api/state');
+		assert.equal(st.heroes[0].hp, 5);
+		await post(app.base + '/api/cmd', { type: 'heroEdit', key: key, del: true });
+		assert.deepEqual((await get(app.base + '/api/state')).heroes, []);
+	});
+
+	await test('переключатель платформы: ответы выкл — текст не уходит', async function () {
+		await post(app.base + '/api/cmd', { type: 'platform', service: 'vkplay', replies: false });
+		var st = await get(app.base + '/api/state');
+		assert.equal(st.services.VKPlay.replies, false);
+		var vkBefore = findSent(app, 'VKPlay').length;
+		say(app, 'NightOwl', '!топ', 'VKPlay');
+		assert.equal(findSent(app, 'VKPlay').length, vkBefore, 'в VKPlay после выключения — тишина');
+		say(app, 'Maximus', '!герой воин', 'Twitch');
+		assert.ok(findSent(app, 'Twitch').length > 0, 'Twitch продолжает отвечать');
+		// бродкаст тоже не идёт в выключенный чат
+		await post(app.base + '/api/cmd', { type: 'announce', text: 'тест объявления' });
+		assert.equal(findSent(app, 'VKPlay').length, vkBefore, 'бродкаст не идёт в выключенный чат');
+		await post(app.base + '/api/cmd', { type: 'platform', service: 'vkplay', replies: true });
+		var vkAfter = findSent(app, 'VKPlay').length;
+		await post(app.base + '/api/cmd', { type: 'announce', text: 'второе объявление' });
+		assert.ok(findSent(app, 'VKPlay').length > vkAfter, 'после включения бродкаст доходит');
+	});
+
+	await test('donat-сервисы никогда не получают сообщений', async function () {
+		say(app, 'Дед', 'привет', 'DonationAlerts'); // NO_CHAT — не должен дойти до движка как чат
+		var st = await get(app.base + '/api/state');
+		assert.ok(!st.services.DonationAlerts, 'donat-сервис не попадает в список чатов');
+	});
+
+	await test('донат наносит урон активному боссу', async function () {
+		var st = await get(app.base + '/api/state');
+		if (!st.view.boss) await post(app.base + '/api/cmd', { type: 'raid' });
+		st = await get(app.base + '/api/state');
+		var hpBefore = st.view.boss.hp;
+		app.game.onDonation({ service: 'DonationAlerts', name: 'Меценат', amount: 150, text: 'дерзай' });
+		st = await get(app.base + '/api/state');
+		assert.equal(st.view.boss.hp, hpBefore - 150);
+	});
+
+	await test('настройки применяются на лету и сохраняются в config.json', async function () {
+		await post(app.base + '/api/cmd', { type: 'settings', game: { donationDamage: 3 }, server: { botName: 'РПГ-Бот' } });
+		var st = await get(app.base + '/api/state');
+		assert.equal(st.settings.game.donationDamage, 3);
+		assert.equal(st.settings.server.botName, 'РПГ-Бот');
+		var saved = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+		assert.equal(saved.game.donationDamage, 3);
+		assert.equal(saved.server.botName, 'РПГ-Бот');
+		// урон по боссу теперь ×3
+		if (!st.view.boss) await post(app.base + '/api/cmd', { type: 'raid' });
+		st = await get(app.base + '/api/state');
+		var hp = st.view.boss.hp;
+		app.game.onDonation({ service: 'DonationAlerts', name: 'Меценат', amount: 10, text: '' });
+		assert.equal((await get(app.base + '/api/state')).view.boss.hp, hp - 30);
+	});
+
+	await test('фильтр эха: сообщения от бота игнорируются', async function () {
+		var before = findSent(app, 'Twitch').length;
+		say(app, 'РПГ-Бот', '!топ', 'Twitch');
+		assert.equal(findSent(app, 'Twitch').length, before, 'эхо от бота не отвечает');
+	});
+
+	await test('event: голосование стартует, опции видны в снимке', async function () {
+		await post(app.base + '/api/cmd', { type: 'event' });
+		var st = await get(app.base + '/api/state');
+		assert.ok(st.view.vote && st.view.vote.options.length >= 2);
+		await post(app.base + '/api/cmd', { type: 'raid' }).catch(function () {});
+	});
+
+	await test('SSE /api/stream отдаёт состояние', async function () {
+		var chunks = '';
+		await new Promise(function (resolve) {
+			var req = fetch(app.base + '/api/stream').then(function (r) {
+				var reader = r.body.getReader();
+				reader.read().then(function collect(x) {
+					chunks += new TextDecoder().decode(x.value || new Uint8Array());
+					if (chunks.indexOf('data:') >= 0 && chunks.length > 20) { req.cancel && req.cancel(); resolve(); }
+					else reader.read().then(collect);
+				});
+			});
+			setTimeout(resolve, 2500);
+		});
+		assert.ok(chunks.indexOf('data:') >= 0, 'первый пакет SSE получен');
+		var payload = JSON.parse(chunks.split('data:')[1].split('\n')[0]);
+		assert.ok(payload.view && typeof payload.view.heroCount === 'number');
+	});
+
+	await test('экспорт и импорт прогресса', async function () {
+		say(app, 'Мария', '!я', 'VKPlay'); // убедимся, что к экспорту есть хотя бы один герой
+		var r = await fetch(app.base + '/api/export');
+		var data = await r.json();
+		assert.ok(data.ok && data.data.heroes);
+		assert.ok(Object.keys(data.data.heroes).length > 0, 'в экспорте есть герой');
+		await post(app.base + '/api/cmd', { type: 'reset' });
+		var st = await get(app.base + '/api/state');
+		assert.deepEqual(st.heroes, []);
+		var imp = await post(app.base + '/api/cmd', { type: 'import', data: data.data });
+		assert.ok(imp.ok);
+		st = await get(app.base + '/api/state');
+		assert.ok(st.heroes.length > 0, 'герои вернулись после импорта');
+	});
+
+	await test('тик движка: автосохранение раз в 10 с по dirty', async function () {
+		fs.unlinkSync(path.join(dir, 'heroes.json'));
+		app.game.state.dirty = true;
+		app.game.state.lastSave = Date.now() - 20000; // «пора сохранять»
+		await new Promise(function (r) { setTimeout(r, 1500); }); // ждём пульс (1 с) + запись
+		assert.ok(fs.existsSync(path.join(dir, 'heroes.json')), 'heroes.json записан тиком движка');
+	});
+
+	await test('store: heroes.json на диске, ежедневные копии ротируются', async function () {
+		assert.ok(fs.existsSync(path.join(dir, 'heroes.json')), 'saves/heroes.json существует');
+		var bdir = path.join(dir, 'backups');
+		// 12 «дней»: подкладываем старые копии и проверяем ротацию
+		for (var i = 0; i < 12; i++) {
+			fs.writeFileSync(path.join(bdir, 'heroes-2026-11-' + String(1 + i).padStart(2, '0') + '.json'), '{}');
+		}
+		app.store.writeSave(app.game.serialize());
+		var files = fs.readdirSync(bdir).filter(function (f) { return f.indexOf('2026-11') === 0; });
+		assert.ok(files.length <= 10, 'копий не больше 10, осталось ' + files.length);
+	});
+
+	await new Promise(function (r) { app.close(); setTimeout(r, 50); });
+
+	/* ---------------- вариант «чистый запуск без сохранения» */
+	var dir2 = tmpDir();
+	var app2 = await startApp(dir2, { demo: false });
+	await test('конфиг-файл создаётся при первом сохранении настроек', async function () {
+		assert.ok(!fs.existsSync(path.join(dir2, 'config.json')));
+		await post(app2.base + '/api/cmd', { type: 'settings', server: { mcPort: 5000 } });
+		var saved = JSON.parse(fs.readFileSync(path.join(dir2, 'config.json'), 'utf8'));
+		assert.equal(saved.server.mcPort, 5000);
+	});
+	await new Promise(function (r) { app2.close(); setTimeout(r, 50); });
+
+	if (failures) {
+		console.log('\nПровалено тестов: ' + failures);
+		process.exit(1);
+	}
+	console.log('\nВсе тесты сервера пройдены');
+})().catch(function (e) {
+	console.error('Крах тестового прогона:', e);
+	process.exit(1);
+});

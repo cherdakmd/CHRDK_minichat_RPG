@@ -1,0 +1,152 @@
+/* Пульт Chat RPG — тёмная тема в стиле игровой панели */
+:root {
+  --gold: #E8C26A;
+  --gold-2: #B8863B;
+  --ink: #F4ECDD;
+  --muted: #B9AE9A;
+  --bg: #13101C;
+  --bg-2: rgba(36, 28, 48, 0.9);
+  --line: rgba(232, 194, 106, 0.4);
+  --red: #E5484D;
+  --green: #46C37B;
+  --blue: #5AA9FF;
+  --font-title: 'Kurale', Georgia, serif;
+  --font: 'Inter', 'Segoe UI', Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0; background: radial-gradient(1200px 500px at 20% -10%, #2A1838 0%, var(--bg) 55%) fixed, var(--bg);
+  color: var(--ink); font: 14px/1.45 var(--font);
+}
+.wrap { max-width: 860px; margin: 0 auto; padding: 14px 16px 40px; }
+a { color: var(--gold); }
+code { background: rgba(232,194,106,.12); border-radius: 4px; padding: 1px 5px; }
+
+/* ------------------------------------------------ шапка */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.brand { font: 26px/1 var(--font-title); color: var(--gold); display: flex; align-items: baseline; gap: 8px; }
+.brand-icon { font-size: 24px; }
+.brand-sub { font: 12px var(--font); color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+.topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.d-on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.d-off { background: var(--red); }
+.d-demo { background: var(--blue); box-shadow: 0 0 6px var(--blue); }
+.d-idle { background: var(--gold-2); }
+
+/* ------------------------------------------------ вкладки */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; flex-wrap: wrap; }
+.tab { appearance: none; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted);
+  font: 600 13.5px var(--font); padding: 8px 14px; cursor: pointer; }
+.tab:hover { color: var(--ink); }
+.t-active { color: var(--gold); border-bottom-color: var(--gold); }
+.tab-badge { background: rgba(232,194,106,.15); border-radius: 8px; padding: 1px 7px; font-size: 11px; margin-left: 4px; }
+.tab-section { display: none; }
+.s-active { display: block; }
+
+/* ------------------------------------------------ карточки */
+.card {
+  background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0) 40%), var(--bg-2);
+  border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35);
+}
+.card-title { font: 19px/1.2 var(--font-title); color: var(--gold); margin-bottom: 10px; }
+.card-subtitle { font: 12.5px var(--font); color: var(--muted); margin: 12px 0 6px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.muted { color: var(--muted); }
+.muted-sm { color: var(--muted); font-size: 12.5px; }
+
+.row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+
+.btn {
+  appearance: none; cursor: pointer; color: #1E1710; background: linear-gradient(180deg, #F3DFA6, var(--gold));
+  border: 1px solid var(--gold-2); border-radius: 9px; padding: 8px 14px; font: 600 13.5px var(--font);
+}
+.btn:hover { filter: brightness(1.06); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn-ghost { background: none; color: var(--gold); }
+.btn-danger { background: linear-gradient(180deg, #F27C7C, var(--red)); border-color: #8E2F33; color: #fff; }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; }
+
+.input, .select {
+  background: rgba(0,0,0,.35); color: var(--ink); border: 1px solid var(--line); border-radius: 9px;
+  padding: 8px 10px; font: 13.5px var(--font); min-width: 0;
+}
+.input:focus, .select:focus { outline: none; border-color: var(--gold); }
+.input-flex { flex: 1; }
+
+/* ------------------------------------------------ босс и голосование */
+.boss-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.boss-icon { font-size: 30px; }
+.boss-name { flex: 1; display: flex; flex-direction: column; }
+.boss-name b { font: 17px var(--font-title); }
+.boss-fighters { white-space: nowrap; }
+.bar { height: 14px; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 7px; transition: width .6s ease; }
+.bar-hp { background: linear-gradient(180deg, #FF7B6B, #C62B3F); }
+.bar-vote { background: linear-gradient(180deg, #8FC7FF, #3E7CC9); }
+.bar-vote-opt { background: linear-gradient(180deg, #B99CE8, #6C2BD9); }
+.boss-top { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.boss-top b { color: var(--ink); font-weight: 600; }
+
+.vote-foot { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; }
+.vote-opt { margin: 6px 0 0; }
+.vote-opt .bar { height: 10px; margin-top: 3px; }
+.vote-label { font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
+
+/* ------------------------------------------------ летопись */
+.feed { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.feed-small { max-height: 150px; font-size: 12px; color: var(--muted); }
+.feed-item { background: rgba(0,0,0,.25); border-radius: 8px; padding: 5px 10px; font-size: 13px; }
+.feed-time { color: var(--muted); font-size: 11px; margin-right: 6px; }
+.feed-kind { color: var(--gold); font-size: 11px; margin-right: 6px; text-transform: uppercase; letter-spacing: .5px; }
+
+/* ------------------------------------------------ игроки */
+.heroes { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.hero { background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.08); border-radius: 11px; padding: 9px 12px; }
+.hero-down { border-color: rgba(229,72,77,.5); }
+.hero-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hero-name { font-weight: 700; }
+.hero-lvl { background: rgba(232,194,106,.14); color: var(--gold); border-radius: 8px; padding: 1px 8px; font-size: 12px; font-weight: 600; }
+.hero-svc { font-size: 11px; color: var(--muted); border: 1px solid rgba(255,255,255,.14); padding: 1px 7px; border-radius: 8px; }
+.hero-gear { font-size: 12px; color: var(--muted); }
+.hero-hp { flex: 1 1 130px; min-width: 110px; }
+.hero-hp .bar { height: 9px; }
+.hero-actions { display: flex; gap: 6px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+.mini-btn { appearance: none; cursor: pointer; background: rgba(232,194,106,.1); color: var(--gold);
+  border: 1px solid var(--line); border-radius: 7px; padding: 3px 9px; font: 600 12px var(--font); }
+.mini-btn:hover { background: rgba(232,194,106,.22); }
+.mini-btn.confirm { color: #fff; background: var(--red); border-color: #8E2F33; }
+.mini-input { width: 74px; padding: 3px 7px; font-size: 12px; border-radius: 7px; background: rgba(0,0,0,.4);
+  color: var(--ink); border: 1px solid var(--line); }
+.hero-stat { font-size: 12px; color: var(--muted); }
+
+/* ------------------------------------------------ платформы */
+.plat { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.25); border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.08); padding: 9px 12px; margin-top: 8px; }
+.plat-name { font-weight: 700; min-width: 140px; }
+.plat-state { font-size: 12px; color: var(--muted); flex: 1; }
+.switch { position: relative; width: 40px; height: 22px; flex: none; }
+.switch input { opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.switch i { position: absolute; inset: 0; border-radius: 11px; background: rgba(255,255,255,.14); transition: .2s; pointer-events: none; }
+.switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: .2s; }
+.switch input:checked + i { background: var(--green); }
+.switch input:checked + i::after { transform: translateX(18px); }
+.switch input:disabled + i { opacity: .35; }
+
+/* ------------------------------------------------ настройки */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 14px; }
+.field { display: flex; flex-direction: column; gap: 3px; }
+.field label { font-size: 12px; color: var(--muted); }
+.check { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.file-label { display: inline-flex; align-items: center; }
+
+/* ------------------------------------------------ тост */
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: #1E1830; color: var(--ink); border: 1px solid var(--line); border-radius: 10px;
+  padding: 9px 18px; font-size: 13.5px; box-shadow: 0 8px 24px rgba(0,0,0,.5); z-index: 50;
+}
+.toast-err { border-color: var(--red); color: #FFB3B6; }

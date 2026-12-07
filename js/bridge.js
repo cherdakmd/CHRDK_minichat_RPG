@@ -159,6 +159,7 @@
 
 	MinichatBridge.prototype.reply = function (service, text) {
 		if (!service || NO_CHAT.indexOf(lower(service)) >= 0) return this.broadcast(text);
+		if (this.opts.serviceAllowed && !this.opts.serviceAllowed(service)) return false;
 		var q = this.queues[service] || (this.queues[service] = []);
 		q.push(String(text));
 		if (q.length > 25) q.splice(0, q.length - 25); // не копим бесконечно
@@ -169,6 +170,7 @@
 		var t = Date.now() - 30 * 60000, any = false;
 		for (var s in this.services) {
 			if (this.services[s] >= t) {
+				if (this.opts.serviceAllowed && !this.opts.serviceAllowed(s)) continue;
 				this.reply(s, text);
 				any = true;
 			}

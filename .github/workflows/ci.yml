@@ -17,5 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Тесты (23 сценария + фаззинг)
+      - name: Тесты движка (23 сценария + фаззинг)
         run: node tests/test_chatrpg.js
+
+      - name: Тесты сервера (API, платформы, сохранения)
+        run: node tests/test_server.js

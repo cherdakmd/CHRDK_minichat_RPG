@@ -1,6 +1,9 @@
 # Сборка релиза
 dist/
 
+# Локальные данные сервера Chat RPG
+saves/
+
 # OS
 .DS_Store
 Thumbs.db

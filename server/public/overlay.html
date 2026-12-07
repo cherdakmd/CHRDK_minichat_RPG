@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>⚔ Chat RPG — оверлей</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/overlay.css">
+</head>
+<body>
+<div id="stage" class="stage">
+
+  <div id="boss" class="card boss" hidden>
+    <div class="boss-head">
+      <span id="boss-icon" class="boss-icon">👺</span>
+      <div class="boss-name">
+        <b id="boss-name">Босс</b>
+        <span id="boss-timer" class="boss-timer">4:00</span>
+      </div>
+    </div>
+    <div class="bar"><div id="boss-hp" class="bar-fill bar-hp"></div></div>
+    <div class="boss-foot">
+      <span id="boss-hp-text" class="muted"></span>
+      <span id="boss-fighters" class="muted"></span>
+    </div>
+    <div id="boss-top" class="boss-top"></div>
+  </div>
+
+  <div id="vote" class="card vote" hidden>
+    <div class="vote-head">
+      <b id="vote-title"></b>
+      <span id="vote-timer" class="vote-timer">1:00</span>
+    </div>
+    <p id="vote-text" class="muted"></p>
+    <div id="vote-options"></div>
+    <div id="vote-total" class="muted vote-total"></div>
+  </div>
+
+  <div id="buffs" class="buffs" hidden></div>
+
+  <div class="card top-card">
+    <div class="card-title">🏆 Герои чата</div>
+    <div id="top"></div>
+  </div>
+
+  <div class="card feed-card">
+    <div class="card-title">📜 Летопись</div>
+    <div id="feed"></div>
+  </div>
+
+  <div id="idle-strip" class="idle" hidden></div>
+
+</div>
+<script src="/overlay.js"></script>
+</body>
+</html>
