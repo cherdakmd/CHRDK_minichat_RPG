@@ -106,6 +106,103 @@ function render(v) {
 	} else strip.hidden = true;
 }
 
+/* ---------------------------------------------------------------- события: всплывашки + звук */
+var EVENT_STYLE = {
+	boss:        { c: '#FF5A5F', g: 'rgba(255,90,95,.4)',  ico: '⚔', flash: 'rgba(229,72,77,.45)',  cls: 'boss',  sound: [[150, .22, 'sawtooth'], [105, .26, 'sawtooth', .18], [78, .4, 'sawtooth', .4]] },
+	boss_kill:   { c: '#FFD34D', g: 'rgba(255,211,77,.45)', ico: '🏆', flash: 'rgba(255,211,77,.35)', cls: 'kill', sound: [[523, .12, 'square'], [659, .12, 'square', .12], [784, .12, 'square', .24], [1047, .3, 'square', .36]] },
+	boss_leave:  { c: '#8B93A5', g: 'rgba(139,147,165,.3)', ico: '⌛', sound: [[330, .12, 'sine'], [262, .22, 'sine', .12]] },
+	ritual:      { c: '#FF9F43', g: 'rgba(255,159,67,.45)', ico: '🔥', flash: 'rgba(232,93,4,.4)',    cls: 'ritual', sound: [[262, .12, 'square'], [330, .12, 'square', .12], [392, .12, 'square', .24], [523, .26, 'square', .36]] },
+	ritual_start:{ c: '#FF9F43', g: 'rgba(255,159,67,.35)', ico: '🔥', cls: 'ritual', sound: [[392, .1, 'sine'], [523, .16, 'sine', .1]] },
+	ritual_progress: { c: '#FF9F43', g: 'rgba(255,159,67,.3)', ico: '🔥', cls: 'ritual' },
+	level:       { c: '#4AD07E', g: 'rgba(74,208,126,.4)',  ico: '🎉', cls: 'level', sound: [[880, .08, 'sine'], [1175, .16, 'sine', .08]] },
+	vote:        { c: '#5AA9FF', g: 'rgba(90,169,255,.4)',  ico: '📜', flash: 'rgba(90,169,255,.3)',  cls: 'vote', sound: [[660, .1, 'sine'], [880, .18, 'sine', .11]] },
+	vote_end:    { c: '#5AA9FF', g: 'rgba(90,169,255,.3)',  ico: '📜', cls: 'vote', sound: [[880, .1, 'sine'], [660, .14, 'sine', .1]] },
+	hero:        { c: '#B967FF', g: 'rgba(185,103,255,.35)', ico: '🆕', cls: 'hero', sound: [[523, .07, 'sine'], [784, .12, 'sine', .07]] },
+	shop:        { c: '#00F0FF', g: 'rgba(0,240,255,.35)',  ico: '🛒', cls: 'shop', sound: [[1319, .06, 'sine'], [1568, .1, 'sine', .06]] },
+	duel:        { c: '#FF6B9D', g: 'rgba(255,107,157,.35)', ico: '🏅', cls: 'duel', sound: [[440, .09, 'square'], [587, .14, 'square', .09]] },
+	donation:    { c: '#4AD07E', g: 'rgba(74,208,126,.4)',  ico: '💸', cls: 'donation', sound: [[784, .08, 'sine'], [988, .08, 'sine', .08], [1175, .14, 'sine', .16]] },
+	default:     { c: '#E8C26A', g: 'rgba(232,194,106,.35)', ico: '⚔', sound: [[660, .08, 'sine']] },
+};
+
+var audioCtx = null;
+var lastEventTs = 0;
+var lastTypeAt = {}; // троттлинг однотипных всплывашек
+var SOUND_OFF = qs.get('sound') === '0'; // ?sound=0 — совсем без звука
+
+function ensureAudio() {
+	if (SOUND_OFF) return null;
+	if (!audioCtx) {
+		try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+	}
+	if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+	if (audioCtx.state !== 'running') {
+		var btn = $('sound-on');
+		if (btn) btn.hidden = false;
+	}
+	return audioCtx.state === 'running' ? audioCtx : null;
+}
+
+function playSound(seq) {
+	if (SOUND_OFF) return;
+	var ctx = ensureAudio();
+	if (!ctx) return;
+	var t0 = ctx.currentTime;
+	seq.forEach(function (n) {
+		var freq = n[0], dur = n[1], type = n[2] || 'sine', delay = n[3] || 0;
+		var osc = ctx.createOscillator(), gain = ctx.createGain();
+		osc.type = type; osc.frequency.value = freq;
+		gain.gain.setValueAtTime(0.045, t0 + delay);
+		gain.gain.exponentialRampToValueAtTime(0.001, t0 + delay + dur);
+		osc.connect(gain).connect(ctx.destination);
+		osc.start(t0 + delay);
+		osc.stop(t0 + delay + dur + 0.02);
+	});
+}
+
+function showToast(ev) {
+	var st = EVENT_STYLE[ev.type] || EVENT_STYLE.default;
+	var box = $('toasts');
+	if (box.children.length >= 3) box.removeChild(box.firstChild);
+	var el = document.createElement('div');
+	el.className = 'toast-pop' + (st.cls ? ' t-' + st.cls : '');
+	el.style.setProperty('--t-c', st.c);
+	el.style.setProperty('--t-g', st.g);
+	el.innerHTML = '<span class="t-ico">' + (st.ico || '⚔') + '</span>' +
+		'<span class="t-body"><span class="t-title">' + esc(ev.title || '') + '</span>' +
+		'<span class="t-text">' + esc(ev.text || '') + '</span></span>';
+	box.appendChild(el);
+	setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 5400);
+	if (st.flash) {
+		var fx = $('fx');
+		fx.style.setProperty('--fx-c', st.flash);
+		fx.classList.remove('flash');
+		void fx.offsetWidth; // перезапуск анимации
+		fx.classList.add('flash');
+	}
+	playSound(st.sound);
+}
+
+function processEvents(events) {
+	(events || []).forEach(function (ev) {
+		if (!ev || !ev.ts || ev.ts <= lastEventTs) return;
+		if (!lastEventTs) { // первая загрузка: историю не показываем, только запоминаем границу
+			lastEventTs = ev.ts;
+			return;
+		}
+		var now = Date.now();
+		if (lastTypeAt[ev.type] && now - lastTypeAt[ev.type] < 3500) return; // троттлинг типа
+		lastTypeAt[ev.type] = now;
+		lastEventTs = ev.ts;
+		showToast(ev);
+	});
+}
+
+$('sound-on').addEventListener('click', function () {
+	this.hidden = true;
+	if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } }
+	audioCtx.resume().catch(function () {});
+});
+
 function connect() {
 	var es = new EventSource('/api/stream');
 	es.onmessage = function (ev) {
@@ -113,6 +210,7 @@ function connect() {
 			var d = JSON.parse(ev.data);
 			var key = JSON.stringify(d.view);
 			if (key !== last) { last = key; render(d.view); }
+			if (d.events) processEvents(d.events);
 		} catch (e) { /* пропускаем */ }
 	};
 	es.onerror = function () { es.close(); setTimeout(connect, 3000); };

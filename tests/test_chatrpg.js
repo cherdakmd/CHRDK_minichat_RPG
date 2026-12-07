@@ -389,10 +389,11 @@ test('привязка: ссылка сохраняется в сохранен�
 });
 
 test('ритуал призыва: N уникальных зовут — босс выходит, участники получают золото', function () {
-	var h = harness({ summonTarget: 3, summonPersonalCd: 0, bossInterval: 0, eventInterval: 0 }, 61);
+	var h = harness({ summonTarget: 3, summonPersonalCd: 0, summonAnnounceEvery: 1, bossInterval: 0, eventInterval: 0 }, 61);
 	h.say('Аня', '!зов');
+	assert.ok(/начал ритуал/.test(h.last()), 'старт объявлен: ' + h.last());
 	h.say('Боря', '!зов');
-	assert.ok(/ритуал призыва: 2\/3/.test(h.last()), 'прогресс виден: ' + h.last());
+	assert.ok(/ритуал призыва: 2\/3/i.test(h.last()), 'прогресс виден: ' + h.last());
 	h.say('Вика', '!зов');
 	assert.ok(h.lives.length > 0, 'Live-событие рейда создано');
 	assert.ok(h.game.view().boss, 'босс на арене');
@@ -406,22 +407,41 @@ test('ритуал призыва: N уникальных зовут — бос�
 	assert.ok(/босс уже здесь/.test(h.last()), 'во время рейда зов рано');
 });
 
+test('тихий ритуал: дубликат молчит, прогресс раз в N взносов', function () {
+	var h = harness({ summonTarget: 10, summonPersonalCd: 0, summonAnnounceEvery: 3, bossInterval: 0, eventInterval: 0 }, 611);
+	h.say('Аня', '!зов');
+	var len = h.sent.length; // старт объявлен
+	h.say('Боря', '!зов');
+	assert.equal(h.sent.length, len, 'взнос 2 — тишина (announceEvery=3)');
+	h.say('Вика', '!зов');
+	assert.equal(h.sent.length, len + 1, 'взнос 3 — объявление');
+	h.say('Гоша', '!зов');
+	assert.equal(h.sent.length, len + 1, 'взнос 4 — тишина');
+	// повторный взнос того же героя — молчит и не растит шкалу
+	h.say('Аня', '!зов');
+	assert.equal(h.sent.length, len + 1, 'дубликат молчит');
+	assert.equal(h.game.view().ritual.count, 4, 'шкала не растёт от дубликата');
+	// событие для оверлея ушло на старте
+	assert.ok(h.game.view().ritual.count === 4, 'вклады учтены');
+});
+
 test('ритуал: один герой считает один раз, чужие донаты не влияют', function () {
 	var h = harness({ summonTarget: 5, summonPersonalCd: 0, bossInterval: 0, eventInterval: 0 }, 62);
 	h.say('Аня', '!зов');
+	var n = h.sent.length;
 	h.say('Аня', '!зов');
 	var st = h.game.view().ritual;
 	assert.equal(st.count, 1, 'дубликат не учитывается');
-	assert.ok(/уже в ритуале/.test(h.last()));
+	assert.equal(h.sent.length, n, 'дубликат молчит (тихий режим)');
 });
 
-test('ритуал: остыл — сброс; выкл настройкой; личная перезарядка', function () {
+test('ритуал: остыл — сброс; выкл настройкой; дубль молчит при активной перезарядке', function () {
 	var h = harness({ summonTarget: 3, summonPersonalCd: 120, bossInterval: 0, eventInterval: 0 }, 63);
 	h.say('Аня', '!зов');
 	h.advance(60);
-	// личная перезарядка ещё держится
+	// личная перезарядка ещё держится, но дубль и так молчит (вклад уже учтён)
 	h.say('Аня', '!зов');
-	assert.ok(/ворожил/.test(h.last()), 'перезарядка: ' + h.last());
+	assert.equal(h.game.view().ritual.count, 1, 'дубль не учитывается');
 	// тишина дольше summonStaleMin (30 мин) — ритуал остыл
 	h.advance(1800 + 120);
 	assert.equal(h.game.view().ritual.count, 0, 'остывший ритуал сброшен');
@@ -491,6 +511,60 @@ test('личный XP-бафф из магазина работает (дона�
 	h.game.onDonation({ service: 'DonationAlerts', name: 'Вася', amount: 50, text: '' });
 	var gained = hero.xp - xp1;
 	assert.equal(gained, 15, 'с баффом 10 × 1.5 = 15, получено ' + gained);
+});
+
+test('стресс: 100 зрителей одновременно — чат не захлёбывается, всё сохраняется', function () {
+	var h = harness({ summonTarget: 50, summonPersonalCd: 0, summonAnnounceEvery: 10, bossInterval: 0, eventInterval: 0, questCooldown: 0, greetNewHero: false }, 68);
+	var names = [];
+	for (var i = 0; i < 100; i++) {
+		names.push('Viewer' + i);
+	}
+	names.forEach(function (n) { h.say(n, '!герой воин'); });
+	assert.equal(Object.keys(h.game.state.heroes).length, 100, 'все 100 героев созданы');
+	names.forEach(function (n) { h.say(n, '!зов'); });
+	assert.ok(h.game.view().boss, 'ритуал 100/50 — босс вышел');
+	var replies = h.sent.filter(function (s) { return s.service === 'Twitch'; }).length;
+	assert.ok(replies < 60, 'ответов бота меньше, чем команд (тихий режим): ' + replies);
+	// все герои живы и валидны
+	for (var k in h.game.state.heroes) {
+		var hero = h.game.state.heroes[k];
+		assert.ok(hero.gold >= 0 && hero.hp <= h.game._internal.maxHp(hero));
+	}
+});
+
+test('события оверлея: рейд, победа, ритуал, уровень уходят в out.event', function () {
+	// отдельный экземпляр с out.event (в harness его нет — там опционально)
+	var clock = { t: 1700000000000 };
+	var ev2 = [];
+	var g = require('../js/game.js').createGame({
+		config: { summonTarget: 2, summonPersonalCd: 0, summonAnnounceEvery: 0, bossInterval: 0, eventInterval: 0, hitCooldown: 0 },
+		now: function () { return clock.t; },
+		random: lcg(70),
+		out: {
+			reply: function () {}, broadcast: function () {}, live: function () {},
+			save: function () {}, error: function (e) { throw e; },
+			changed: function () {}, log: function () {},
+			event: function (e) { ev2.push(e); },
+		},
+	});
+	function say(n, t) { g.onMessage({ service: 'Twitch', userId: n.toLowerCase(), name: n, text: t, roles: [] }); }
+	say('Аня', '!герой воин');
+	say('Боря', '!герой маг');
+	var types = ev2.map(function (e) { return e.type; });
+	assert.ok(types.indexOf('hero') >= 0, 'событие нового героя');
+	say('Аня', '!зов');
+	say('Боря', '!зов');
+	types = ev2.map(function (e) { return e.type; });
+	assert.ok(types.indexOf('ritual') >= 0, 'событие ритуала');
+	assert.ok(types.indexOf('boss') >= 0, 'событие рейда');
+	var b = g.view().boss;
+	while (g.view().boss) {
+		say('Аня', '!удар');
+		clock.t += 9000;
+		g.tick();
+	}
+	types = ev2.map(function (e) { return e.type; });
+	assert.ok(types.indexOf('boss_kill') >= 0 || types.indexOf('boss_leave') >= 0, 'финал рейда');
 });
 
 test('фаззинг: 20 000 случайных команд без исключений и без ответов на «!»', function () {

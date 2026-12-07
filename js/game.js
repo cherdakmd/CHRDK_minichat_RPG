@@ -46,10 +46,13 @@
 		donationCoins: 1,         // 💎 кристаллов за 1 единицу доната (0 — не начислять)
 		coinShop: true,           // донат-магазин: !донатмагазин / !дкупить N
 		viewerSummon: true,       // ритуал призыва босса силами чата (!зов)
+		summonAnnounceEvery: 4,   // объявлять прогресс ритуала каждые N взносов (0 — только итог)
+		greetNewHero: true,       // отвечать на !герой при создании героя
 		summonTarget: 12,         // сколько уникальных зрителей нужно для ритуала
 		summonPersonalCd: 120,    // сек между взносами !зов одного героя
 		summonStaleMin: 30,       // мин без взносов — ритуал остывает и сбрасывается
 		summonReward: 50,         // золото каждому участнику удачного ритуала
+		summonAnnounceEvery: 4,   // объявлять прогресс ритуала каждые N взносов (0 — только итог)
 		admins: '',               // доп. админы через запятую (владелец и модеры — всегда)
 	};
 
@@ -189,6 +192,10 @@
 			if (S.feed.length > 40) S.feed.length = 40;
 			if (out.log) out.log(e);
 			changed();
+		}
+		// событие для всплывашек оверлея (крупные моменты)
+		function eventEmit(type, title, text) {
+			if (out.event) out.event({ type: type, title: title, text: text, ts: now() });
 		}
 		function changed() {
 			S.dirty = true;
@@ -346,6 +353,7 @@
 				h.hp = maxHp(h);
 				h.downUntil = 0;
 				log('level', '🎉 ' + h.name + ' достиг ' + h.level + '-го уровня!');
+				eventEmit('level', '🎉 ' + h.name, 'Достиг ' + h.level + '-го уровня!');
 				if (h.level % 5 === 0)
 					live(h.name + ' — ' + h.level + ' уровень!', cls(h).icon + ' ' + cls(h).name + ' растёт в силе');
 			}
@@ -411,6 +419,8 @@
 			h = newHero(ctx, id);
 			var c = cls(h);
 			log('hero', '🆕 ' + h.name + ' — новый герой: ' + c.icon + ' ' + c.name);
+			eventEmit('hero', '🆕 ' + h.name, 'Новый герой: ' + c.icon + ' ' + c.name);
+			if (!cfg.greetNewHero) return;
 			reply(ctx, 'рождён герой ' + c.icon + ' ' + c.name + ' ' + h.name + '! ' + hpStr(h) + ', ⚔ ' + atk(h) +
 				', навык — ' + c.skill.name + '. Дальше: !поход, !я, !магазин' +
 				(want ? '' : ' (класс выпал случайно, сменить — !класс маг)'));
@@ -492,6 +502,7 @@
 			if (!cfg.viewerSummon) return reply(ctx, 'ритуал призыва выключен стримером');
 			if (S.boss) return reply(ctx, 'босс уже здесь — бей !удар!');
 			if (S.vote) return reply(ctx, 'сначала голосование — !1 !2 !3, потом зовите босса');
+			if (S.ritual.who.indexOf(h.key) >= 0) return; // тихо: вклад уже учтён, прогресс виден в оверлее
 			if (cdLeft(h, 'summon', cfg.summonPersonalCd) > 0) {
 				if (warnOnce(h, 'summon')) reply(ctx, 'ты уже ворожил — следующий взнос через ' + fmtSec(cdLeft(h, 'summon', cfg.summonPersonalCd)));
 				return;
@@ -502,13 +513,9 @@
 				S.ritual.who = [];
 				log('buff', '🔥 Ритуал остыл и сброшен');
 			}
-			startCd(h, 'summon');
-			if (S.ritual.who.indexOf(h.key) >= 0) {
-				reply(ctx, 'ты уже в ритуале (' + S.ritual.count + '/' + cfg.summonTarget + ') — зови остальных!');
-				return;
-			}
 			S.ritual.who.push(h.key);
 			S.ritual.count = S.ritual.who.length;
+			startCd(h, 'summon');
 			S.ritual.lastAt = t;
 			changed();
 			if (S.ritual.count >= cfg.summonTarget) {
@@ -520,10 +527,18 @@
 				changed();
 				log('boss', '🔥 Босса призвали ритуалом чата');
 				broadcast('🔥 РИТУАЛ ЗАВЕРШЁН! Босса позвали: ' + names + extra + ' — каждому участнику +' + reward + ' 💰');
+				eventEmit('ritual', '🔥 Ритуал завершён!', 'Чат собрал шкалу — босс на подходе!');
 				spawnBoss(null, 'ритуал чата');
 				return;
 			}
-			reply(ctx, 'ритуал призыва: ' + S.ritual.count + '/' + cfg.summonTarget + ' — зови чат: !зов');
+			// тихий режим: первый взнос объявляет старт, дальше прогресс только каждые N взносов
+			if (S.ritual.count === 1) {
+				broadcast('🔥 Чат начал ритуал призыва босса! Все вместе: !зов (' + S.ritual.count + '/' + cfg.summonTarget + ')');
+				eventEmit('ritual_start', '🔥 Ритуал начался!', ctx.name + ' сделал первый взнос — !зов');
+			} else if (cfg.summonAnnounceEvery > 0 && S.ritual.count % cfg.summonAnnounceEvery === 0) {
+				broadcast('🔥 Ритуал призыва: ' + S.ritual.count + '/' + cfg.summonTarget + ' — зови чат: !зов');
+				eventEmit('ritual_progress', '🔥 Ритуал ' + S.ritual.count + '/' + cfg.summonTarget, 'Чат зовёт босса');
+			}
 		}
 		H.summon = function (ctx) {
 			var e = ensureHero(ctx), h = e.hero;
@@ -612,6 +627,7 @@
 					break;
 			}
 			changed();
+			eventEmit('shop', '🛒 ' + it.icon + ' ' + h.name, '«' + it.name + '» за ' + it.price + ' 💎');
 			reply(ctx, '🛒 ' + it.icon + ' «' + it.name + '» куплено: ' + (done || 'готово') + ' · осталось ' + h.coins + ' 💎');
 		};
 
@@ -869,6 +885,7 @@
 			var text = '⚔ Дуэль ' + a.name + ' vs ' + h.name + ' — ' + score + ', побеждает ' + win.name + '! +' + r.amount + ' XP' +
 				(stake ? ', +' + stake + ' 💰' : '') + levelNote(win, r);
 			log('duel', '🏅 ' + win.name + ' победил ' + lose.name + ' в дуэли (' + score + ')');
+			eventEmit('duel', '🏅 Дуэль!', win.name + ' победил ' + lose.name + ' (' + score + ')');
 			say(ctx.service, text);
 			if (a.service !== ctx.service) say(a.service, text);
 			if (stake >= 100) live('Дуэль: ' + win.name + ' победил!', 'Выигрыш ' + stake + ' золота у ' + lose.name);
@@ -916,6 +933,7 @@
 				' ❤ ' + maxHpB + '. Все в бой: !удар и !навык — у вас ' + fmtSec(cfg.bossDuration) + '!');
 			live('Рейд-босс: ' + base.name, base.intro + ' Пишите !удар');
 			log('boss', base.icon + ' Появился босс: ' + base.name + ' (❤ ' + maxHpB + ')');
+			eventEmit('boss', base.icon + ' ' + base.name, 'РЕЙД! ' + (reason || base.intro) + ' · ❤ ' + maxHpB);
 			changed();
 			return true;
 		}
@@ -1096,6 +1114,7 @@
 					'Добил — ' + b.lastHitter + '. Награда разделена между ' + n + ' ' + plural(n, 'героем', 'героями', 'героями') + '!');
 				live('Босс побеждён: ' + b.name, all.length ? 'MVP: ' + all[0].name + ' · героев в рейде: ' + all.length : 'Победа!');
 				log('boss', '🏆 Победа над боссом «' + b.name + '»! MVP: ' + (all[0] ? all[0].name : '—'));
+				eventEmit('boss_kill', '🏆 Босс повержен!', b.icon + ' ' + b.name + (all.length ? ' · MVP: ' + all[0].name : ''));
 			} else {
 				all.forEach(function (x) {
 					var h = S.heroes[x.key];
@@ -1103,6 +1122,7 @@
 				});
 				broadcast('⌛ ' + b.icon + ' Босс «' + b.name + '» сбежал, у него оставалось ❤ ' + b.hp + '. Участники получают по 10 XP — в следующий раз!');
 				log('boss', '⌛ Босс «' + b.name + '» сбежал (❤ ' + b.hp + ')');
+				eventEmit('boss_leave', '⌛ ' + b.name + ' сбежал', 'Осталось ❤ ' + b.hp + ' — в следующий раз!');
 			}
 			changed();
 		}
@@ -1115,6 +1135,7 @@
 				for (var i = 0; i < C.events.length; i++) if (S.lastEvents.indexOf(i) < 0) pool.push(i);
 				idx = pick(pool.length ? pool : [0]);
 			}
+			eventEmit('vote', '📜 ' + C.events[idx].title, 'Голосование началось — !1 !2 !3');
 			S.lastEvents.push(idx);
 			if (S.lastEvents.length > Math.min(5, C.events.length - 1)) S.lastEvents.shift();
 			var ev = C.events[idx];
@@ -1322,6 +1343,7 @@
 				' всем на ' + cfg.donationBuffMinutes + ' мин.' +
 				(coins ? ' На счёт героя: +' + coins + ' 💎 (потратить: !донатмагазин)' : ''));
 			log('buff', '💸 ' + name + ': «Щедрость мецената»');
+			eventEmit('donation', '💸 ' + name, amount + ' на счёт героев чата' + (coins ? ' · +' + coins + ' 💎' : ''));
 		}
 
 		function tick() {
@@ -1497,6 +1519,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.4.0',
+		version: '1.5.0',
 	};
 }));

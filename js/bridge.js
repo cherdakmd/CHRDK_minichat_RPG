@@ -54,6 +54,21 @@
 		return NaN;
 	}
 
+	/* лимитер ответов: не больше limit сообщений на платформу за минуту
+	   (0 — без лимита). Сверх лимита текст копится в дайджест и уходит одной
+	   сводкой «⚔ дайджест (N): …», когда минутное окно освободится. */
+	function rateLimiter(limit) {
+		var sent60 = {};
+		return function ok(s, t) {
+			if (!(limit > 0)) return true;
+			var arr = sent60[s] || (sent60[s] = []);
+			while (arr.length && t - arr[0] > 60000) arr.shift();
+			if (arr.length >= limit) return false;
+			arr.push(t);
+			return true;
+		};
+	}
+
 	function MinichatBridge(opts) {
 		var self = this;
 		this.opts = opts;
@@ -63,6 +78,9 @@
 		this.api = 'http://' + this.host + ':' + this.port + '/api';
 		this.sendInterval = opts.sendInterval || 1500;
 		this.maxLen = opts.maxLen || 450;
+		this.limitOk = rateLimiter(opts.rateLimitPerMin || 0);
+		this.digests = {};       // сервис -> [тексты сверх лимита]
+		this.digestAt = {};      // сервис -> время первого текста дайджеста
 		this.status = 'connecting';
 		this.services = Object.create(null); // сервис -> время последнего сообщения
 		this.queues = Object.create(null);
@@ -182,17 +200,48 @@
 		this.raw({ Type: 'Live', Data: { Type: 'Custom', Service: 'MiniChat', Title: title, Message: message, Data: { Source: 'ChatRPG' } } });
 	};
 
-	// склеиваем очередь в одно сообщение (лимиты платформ на частоту)
+	// склеиваем очередь в одно сообщение (лимиты платформ на частоту);
+	// тихий режим: сверх минутного лимита тексты ждут в дайджесте и уходят одной сводкой
 	MinichatBridge.prototype.flush = function () {
+		var self = this, t = Date.now();
+		// дайджесты платформ, в которых сейчас тихо — выплёвываем, когда окно освобождается
+		for (var ds in this.digests) {
+			if (this.queues[ds] && this.queues[ds].length) continue; // сначала обычная очередь
+			var d = this.digests[ds];
+			if (d && d.length && (d.length >= 4 || t - this.digestAt[ds] > 20000) && this.limitOk(ds, t)) {
+				this.sendDigest(ds, d);
+			}
+		}
 		for (var s in this.queues) {
 			var q = this.queues[s];
 			if (!q.length) continue;
 			var msg = q.shift();
 			while (q.length && (msg + ' | ' + q[0]).length <= this.maxLen) msg += ' | ' + q.shift();
 			if (msg.length > this.maxLen) msg = msg.slice(0, this.maxLen - 1) + '…';
+			if (!this.limitOk(s, t)) {
+				// тихий режим: копим дайджест вместо спама
+				var dig = this.digests[s] || (this.digests[s] = []);
+				if (!dig.length) this.digestAt[s] = t;
+				dig.push(msg);
+				continue;
+			}
+			if (this.digests[s] && this.digests[s].length) {
+				var d2 = this.digests[s];
+				msg = '⚔ дайджест (' + d2.length + '): ' + d2.join(' | ') + ' | ' + msg;
+				this.digests[s] = [];
+				if (msg.length > this.maxLen) msg = msg.slice(0, this.maxLen - 1) + '…';
+			}
 			this.raw({ Type: 'Message', Data: { Service: s, Message: msg, Hide: false } });
 			if (this.opts.onSent) this.opts.onSent(s, msg);
 		}
+	};
+
+	MinichatBridge.prototype.sendDigest = function (s, d) {
+		var msg = '⚔ дайджест (' + d.length + '): ' + d.join(' | ');
+		if (msg.length > this.maxLen) msg = msg.slice(0, this.maxLen - 1) + '…';
+		this.digests[s] = [];
+		this.raw({ Type: 'Message', Data: { Service: s, Message: msg, Hide: false } });
+		if (this.opts.onSent) this.opts.onSent(s, msg);
 	};
 
 	MinichatBridge.prototype.stop = function () {
@@ -201,5 +250,5 @@
 		if (this.ws) this.ws.close();
 	};
 
-	return { MinichatBridge: MinichatBridge, messageText: messageText, findAmount: findAmount };
+	return { MinichatBridge: MinichatBridge, messageText: messageText, findAmount: findAmount, rateLimiter: rateLimiter };
 }));
