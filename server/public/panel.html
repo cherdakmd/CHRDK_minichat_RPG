@@ -24,6 +24,8 @@
     <button class="tab" data-tab="players">Игроки <span id="players-count" class="tab-badge">0</span></button>
     <button class="tab" data-tab="platforms">Платформы</button>
     <button class="tab" data-tab="settings">Настройки</button>
+    <button class="tab" data-tab="test">🤖 Тест</button>
+    <button class="tab" data-tab="help">❓ Справка</button>
   </nav>
 
   <!-- ====================================================== ИГРА -->
@@ -131,6 +133,63 @@
       <div class="card-title">О программе</div>
       <p class="muted-sm">Chat RPG <span id="ver"></span> · <a href="/classic" target="_blank">классическая версия для OBS без сервера</a> ·
       <a href="https://github.com/cherdakmd/CHRDK_minichat_RPG" target="_blank">GitHub</a></p>
+    </div>
+  </section>
+
+  <!-- ====================================================== ТЕСТ -->
+  <section class="tab-section" data-section="test">
+    <div class="card">
+      <div class="card-title">Режим теста с ботами</div>
+      <p class="muted-sm">Семь «зрителей» играют сами: создают героев, ходят в походы, бьют боссов,
+      голосуют в событиях и донатят. Удобно проверить игру, пульт и оверлей, не подключаясь к MiniChat.
+      Пока боты включены, связь с настоящим MiniChat приостановлена — выключи, чтобы вернуть её.</p>
+      <div class="row">
+        <button id="demo-toggle" class="btn">🤖 Включить ботов</button>
+        <span id="demo-hint" class="muted-sm"></span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Что пишут зрители</div>
+      <div id="incoming-log" class="feed feed-small"></div>
+    </div>
+  </section>
+
+  <!-- ====================================================== СПРАВКА -->
+  <section class="tab-section" data-section="help">
+    <div class="card">
+      <div class="card-title">Подключение за 3 шага</div>
+      <ol class="help-steps">
+        <li><b>MiniChat</b> запущен и подключён к чатам платформ. Порт (по умолчанию 4848) — на вкладке «Настройки».</li>
+        <li><b>Пульт</b> (эта страница) — в док OBS: «Доки → Пользовательские док-панели браузера» → добавить
+            <code>http://localhost:8090/panel</code>.</li>
+        <li><b>Оверлей</b> — источник «Браузер» в сцене: <code>http://localhost:8090/overlay</code>,
+            размер <b>420 × 900</b>, фон прозрачный.</li>
+      </ol>
+      <table class="help-table">
+        <tr><th>Источник</th><th>Размер</th><th>Примечание</th></tr>
+        <tr><td>Оверлей <code>/overlay</code></td><td><b>420 × 900</b></td><td>база; высота 600–1100 по вкусу, масштаб <code>?scale=1.2</code></td></tr>
+        <tr><td>Панель <code>/classic</code></td><td><b>420 × 900</b></td><td>если играешь без сервера — локальный файл index.html</td></tr>
+        <tr><td>Пульт <code>/panel</code></td><td>любое окно</td><td>это дока управления, в сцену не добавляется</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">Темы оверлея — нажми, чтобы открыть превью</div>
+      <div id="theme-thumbs" class="theme-thumbs"></div>
+      <p class="muted-sm">Тема задаётся адресом: <code>overlay?theme=pixel</code> — или сохраняется
+      после первого открытия с параметром. Тот же список тем у классической панели: ⚙ → «Тема».</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Документация</div>
+      <p class="muted-sm">Полная инструкция — команды зрителей, настройки, донаты, FAQ:
+      <a href="https://github.com/cherdakmd/CHRDK_minichat_RPG#readme" target="_blank">README на GitHub</a> ·
+      свежая версия: <a href="https://github.com/cherdakmd/CHRDK_minichat_RPG/releases/latest" target="_blank">Releases</a> ·
+      баги и идеи: <a href="https://github.com/cherdakmd/CHRDK_minichat_RPG/issues" target="_blank">Issues</a>.
+      Быстрая проверка игры — вкладка 🤖 Тест.</p>
+    </div>
+    <div class="card">
+      <div class="card-title">О программе</div>
+      <p class="muted-sm">Chat RPG <span id="ver2"></span> · <a href="/classic" target="_blank">классическая версия</a> ·
+      <a href="https://t.me/cherdakmd" target="_blank">Telegram автора</a></p>
     </div>
   </section>
 

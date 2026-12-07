@@ -52,12 +52,13 @@ function refresh() { return api('/api/state').then(function (st) { S = st; rende
 function renderStatus(st) {
 	var dot = $('status').querySelector('.dot');
 	var txt = $('status-text');
-	if (st.demo) { dot.className = 'dot d-demo'; txt.textContent = 'демо-режим'; }
+	if (st.demo) { dot.className = 'dot d-demo'; txt.textContent = 'режим теста (боты)'; }
 	else if (st.status === 'online') { dot.className = 'dot d-on'; txt.textContent = st.url.replace('ws://', ''); }
 	else if (st.status === 'connecting') { dot.className = 'dot d-idle'; txt.textContent = 'подключение…'; }
 	else { dot.className = 'dot d-off'; txt.textContent = 'нет связи с MiniChat'; }
 	$('pause-btn').textContent = st.view.paused ? '▶ Старт' : '⏸ Пауза';
-	$('ver').textContent = 'v' + st.version;
+	var ver = $('ver') || $('ver2');
+	if (ver) ver.textContent = 'v' + st.version;
 }
 
 /* ------------------------------------------------------------ босс */
@@ -263,6 +264,37 @@ function saveSettings() {
 	});
 }
 
+/* ------------------------------------------------------------ тест с ботами */
+var lastIncoming = '';
+function renderDemo(st, force) {
+	var b = $('demo-toggle');
+	if (b) b.textContent = st.demo ? '⏹ Выключить ботов' : '🤖 Включить ботов';
+	var h = $('demo-hint');
+	if (h) h.textContent = st.demo ? 'боты играют — смотри «Игра» и летопись' : 'боты выключены';
+	var key = JSON.stringify(st.incomingLog || []);
+	if (!force && key === lastIncoming) return;
+	lastIncoming = key;
+	var el = $('incoming-log');
+	if (el) el.innerHTML = (st.incomingLog || []).map(function (e) {
+		return '<div class="feed-item"><span class="feed-time">' + timeStr(e.ts) + '</span><b>[' + esc(e.service) + ']</b> ' + esc(e.name) + ': ' + esc(e.text) + '</div>';
+	}).join('') || '<div class="muted-sm">Сообщений ещё не было — включи ботов или открой чат.</div>';
+}
+
+/* ------------------------------------------------------------ справка */
+var THEMES_GALLERY = [
+	['classic', 'Классика'], ['pixel', 'Пиксель'], ['neon', 'Неон'],
+	['parchment', 'Пергамент'], ['terminal', 'Терминал'],
+];
+var thumbsDone = false;
+function renderHelp(st, force) {
+	if (thumbsDone && !force) return;
+	thumbsDone = true;
+	$('theme-thumbs').innerHTML = THEMES_GALLERY.map(function (t) {
+		return '<a class="theme-thumb" href="/overlay?theme=' + t[0] + '" target="_blank" title="Открыть оверлей с темой «' + t[1] + '»">' +
+			'<img src="/docs/theme-' + t[0] + '.svg" alt="Тема ' + t[1] + '"><span>' + t[1] + '</span></a>';
+	}).join('');
+}
+
 /* ------------------------------------------------------------ главный рендер */
 function renderBossSelect(st, force) {
 	if (!force) return;
@@ -280,6 +312,8 @@ function render(st, force) {
 	renderHeroes(st, force);
 	renderPlatforms(st, force);
 	renderSettings(st, force);
+	renderDemo(st, force);
+	renderHelp(st, force);
 }
 
 /* ------------------------------------------------------------ события */
@@ -329,6 +363,12 @@ document.addEventListener('keydown', function (e) {
 });
 
 $('settings-save').addEventListener('click', saveSettings);
+$('demo-toggle').addEventListener('click', function () {
+	if (!S) return;
+	cmd({ type: 'demo', value: !S.demo }).then(function (r) {
+		toast(r.demo ? 'Боты включены — они играют сами' : 'Боты выключены');
+	});
+});
 $('import-file').addEventListener('change', function () {
 	var f = this.files[0];
 	if (!f) return;
@@ -352,12 +392,20 @@ $('reset-progress').addEventListener('click', function () {
 /* ------------------------------------------------------------ старт */
 (function init() {
 	refresh();
+	// новичкам сразу показываем справку
+	try {
+		if (!localStorage.getItem('chatrpg.seenHelp')) {
+			localStorage.setItem('chatrpg.seenHelp', '1');
+			var t = document.querySelector('[data-tab="help"]');
+			if (t) t.click();
+		}
+	} catch (e) { /* приватный режим */ }
 	var es = new EventSource('/api/stream');
 	es.onmessage = function (ev) {
 		try {
 			var d = JSON.parse(ev.data);
 			if (S) {
-				S.view = d.view; S.status = d.status; S.url = d.url; S.services = d.services;
+				S.view = d.view; S.status = d.status; S.url = d.url; S.services = d.services; S.demo = d.demo;
 				render(S);
 			}
 		} catch (e) { /* битый пакет — пропускаем */ }

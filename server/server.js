@@ -61,6 +61,8 @@ function createServer(opts) {
 
 	var sseClients = [];
 	var sentLog = []; // что бот написал в чаты (последние 25) — для пульта
+	var incomingLog = []; // что писали зрители (последние 30) — для пульта
+	var demoMode = !!opts.demo; // режим теста с ботами (переключается с пульта, не сохраняется)
 
 	function persistConfig() {
 		store.writeConfig({ server: settings, game: game.config });
@@ -120,18 +122,23 @@ function createServer(opts) {
 			port: settings.mcPort,
 			sendVia: settings.sendVia,
 			onMessage: handleIncoming,
-			onDonation: function (d) { log('донат: ' + d.name + ' — ' + d.amount); game.onDonation(d); },
+			onDonation: function (d) {
+				log('донат: ' + d.name + ' — ' + d.amount);
+				incomingLog.unshift({ service: d.service, name: d.name, text: '💰 ' + d.amount, ts: Date.now() });
+				if (incomingLog.length > 30) incomingLog.length = 30;
+				game.onDonation(d);
+			},
 			onStatus: function (s, info) { log('мост: ' + s + ' (' + info + ')'); },
 			onSent: function (s, t) { sentLog.unshift({ service: s, text: t, ts: Date.now() }); if (sentLog.length > 25) sentLog.length = 25; },
 			serviceAllowed: serviceAllowed,
 		};
+		if (demoMode) return new DemoBridge(o);
 		if (opts.bridgeFactory) return opts.bridgeFactory(o);
-		if (opts.demo) return new DemoBridge(o);
 		return new Bridge.MinichatBridge(o);
 	}
 	function startBridge() {
 		bridge = makeBridge();
-		log('мост запущен: ' + (opts.demo ? 'демо-режим' : bridge.url));
+		log('мост запущен: ' + (demoMode ? 'ДЕМО — боты-зрители' : bridge.url));
 	}
 	function restartBridge() {
 		if (bridge && bridge.stop) { try { bridge.stop(); } catch (e) { /* ок */ } }
@@ -142,6 +149,8 @@ function createServer(opts) {
 	function handleIncoming(m) {
 		// эхо собственных ответов и «пустые» имена пропускаем
 		if (settings.botName && lower(m.name) === lower(settings.botName)) return;
+		incomingLog.unshift({ service: m.service, name: m.name, text: m.text, ts: Date.now() });
+		if (incomingLog.length > 30) incomingLog.length = 30;
 		game.onMessage(m);
 	}
 
@@ -167,13 +176,14 @@ function createServer(opts) {
 		return {
 			view: game.view(),
 			status: bridge.status || 'offline',
-			url: opts.demo ? 'демо-режим' : ('ws://' + settings.mcHost + ':' + settings.mcPort + '/Chat'),
-			demo: !!opts.demo,
+			url: demoMode ? 'режим теста (боты)' : ('ws://' + settings.mcHost + ':' + settings.mcPort + '/Chat'),
+			demo: demoMode,
 			services: serviceInfo(),
 			heroes: heroList(),
 			bosses: ChatRPG.content.bosses.map(function (b) { return { id: b.id, name: b.name, icon: b.icon }; }),
 			settings: { server: settings, game: game.config },
 			sentLog: sentLog,
+			incomingLog: incomingLog,
 			backups: store.listBackups(),
 			stats: game.state.stats,
 			version: ChatRPG.version,
@@ -191,6 +201,10 @@ function createServer(opts) {
 			case 'event':
 				game.startVote();
 				return { ok: true };
+			case 'demo':
+				demoMode = !!body.value;
+				restartBridge();
+				return { ok: true, demo: demoMode };
 			case 'pause':
 				game.state.paused = !!body.value;
 				markDirty();
@@ -227,7 +241,7 @@ function createServer(opts) {
 					if (body.server[k2] !== undefined) settings[k2] = body.server[k2];
 				}
 				persistConfig();
-				if (mcChanged && !opts.demo) restartBridge();
+				if (mcChanged && !demoMode) restartBridge();
 				return { ok: true };
 			}
 			case 'import': {
@@ -314,6 +328,7 @@ function createServer(opts) {
 				if (u.slice(0, 8) === '/fonts/' && /^[.\w-]+$/.test(u.slice(8))) return sendFile(res, repo(u.slice(1)), true);
 				// классическая версия для OBS без сервера — /classic
 				if (u === '/classic' || u === '/index.html') return sendFile(res, repo('index.html'));
+				if (/^\/docs\/[\w.-]+\.svg$/.test(u)) return sendFile(res, repo(u.slice(1)), true);
 				if (u === '/style.css') return sendFile(res, repo('style.css'));
 				if (u.slice(0, 4) === '/js/' && /^\/js\/[\w.-]+\.js$/.test(u)) return sendFile(res, repo(u.slice(1)));
 				if (u === '/api/state') return json(res, 200, stateSnapshot());
@@ -357,12 +372,13 @@ function createServer(opts) {
 	timers.push(setInterval(function () { game.tick(); }, 1000));
 	// SSE-поток состояния раз в секунду
 	timers.push(setInterval(function () {
-		if (opts.demo && bridge.setView) bridge.setView(game.view());
+		if (bridge && bridge.setView) bridge.setView(game.view());
 		if (!sseClients.length) return;
 		var payload = 'data: ' + JSON.stringify({
 			view: game.view(),
 			status: bridge.status || 'offline',
-			url: opts.demo ? 'демо-режим' : ('ws://' + settings.mcHost + ':' + settings.mcPort + '/Chat'),
+			url: demoMode ? 'режим теста (боты)' : ('ws://' + settings.mcHost + ':' + settings.mcPort + '/Chat'),
+			demo: demoMode,
 			services: serviceInfo(),
 		}) + '\n\n';
 		sseClients = sseClients.filter(function (r) { return !r.destroyed && r.writableLength < 1e6; });
@@ -372,7 +388,7 @@ function createServer(opts) {
 	return {
 		http: server,
 		game: game,
-		bridge: bridge,
+		get bridge() { return bridge; },
 		store: store,
 		settings: settings,
 		handleIncoming: handleIncoming,

@@ -143,6 +143,22 @@ code { background: rgba(232,194,106,.12); border-radius: 4px; padding: 1px 5px; 
 .check { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13.5px; color: var(--muted); cursor: pointer; }
 .file-label { display: inline-flex; align-items: center; }
 
+/* ------------------------------------------------ справка */
+.help-steps { margin: 0; padding-left: 22px; }
+.help-steps li { margin: 8px 0; }
+.help-steps code, .muted-sm code { background: rgba(232,194,106,.12); border-radius: 5px; padding: 1px 6px; }
+.help-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12.5px; }
+.help-table th, .help-table td { text-align: left; padding: 6px 8px; border-bottom: 1px dashed rgba(255,255,255,.12); }
+.help-table th { color: var(--gold); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+.help-table td:first-child { white-space: nowrap; }
+
+.theme-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.theme-thumb { display: block; text-align: center; text-decoration: none; }
+.theme-thumb img { width: 100%; border-radius: 9px; border: 1px solid var(--line); display: block; transition: transform .15s, border-color .15s; }
+.theme-thumb:hover img { transform: translateY(-3px); border-color: var(--gold); }
+.theme-thumb span { display: block; margin-top: 5px; font-size: 12px; color: var(--muted); }
+.theme-thumb:hover span { color: var(--gold); }
+
 /* ------------------------------------------------ тост */
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);

@@ -287,6 +287,27 @@ function say(app, name, text, service, roles) {
 		assert.ok(files.length <= 10, 'копий не больше 10, осталось ' + files.length);
 	});
 
+	await test('пульт: режим теста с ботами переключается на лету', async function () {
+		var st = await get(app.base + '/api/state');
+		assert.ok(!st.demo, 'боты выключены по умолчанию');
+		var r = await post(app.base + '/api/cmd', { type: 'demo', value: true });
+		assert.ok(r.demo, 'команда вернула demo=true');
+		assert.equal(app.bridge.status, 'demo', 'мост заменён на демо');
+		st = await get(app.base + '/api/state');
+		assert.ok(st.demo);
+		await post(app.base + '/api/cmd', { type: 'demo', value: false });
+		assert.equal(app.bridge.status, 'online', 'вернулся настоящий мост');
+		assert.ok(!(await get(app.base + '/api/state')).demo);
+	});
+
+	await test('пульт: журнал входящих и раздача /docs/*.svg', async function () {
+		var st = await get(app.base + '/api/state');
+		assert.ok(Array.isArray(st.incomingLog) && st.incomingLog.length > 0, 'входящие пишутся в журнал');
+		var r = await fetch(app.base + '/docs/theme-pixel.svg');
+		assert.ok(r.ok, 'themes-карточка отдаётся');
+		assert.ok((await r.text()).indexOf('<svg') === 0);
+	});
+
 	await new Promise(function (r) { app.close(); setTimeout(r, 50); });
 
 	/* ---------------- вариант «чистый запуск без сохранения» */
