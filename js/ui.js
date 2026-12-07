@@ -22,6 +22,7 @@
 		['neon', 'Неон — cyberpunk'],
 		['parchment', 'Пергамент — светлая'],
 		['terminal', 'Терминал — Матрица'],
+		['winter', 'Зима ❄ — морозная'],
 	];
 	var FIELDS = [
 		['host', 'Адрес MiniChat', 'text'],

@@ -260,10 +260,73 @@ function renderSettings(st, force) {
 		return '<div class="field"><label>' + esc(f[1]) + '</label>' +
 			'<input class="input" data-set="server:' + esc(f[0]) + '" value="' + esc(sv[f[0]]) + '"></div>';
 	}).join('');
+	$('overlay-settings').innerHTML = OVERLAY_FIELDS.map(function (f) {
+		if (f[2] === 'select') {
+			return '<div class="field"><label>' + esc(f[1]) + '</label>' +
+				'<select class="input" data-set="server:' + esc(f[0]) + '">' +
+				f[3].map(function (t) { return '<option value="' + esc(t[0]) + '"' + (sv[f[0]] === t[0] ? ' selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') +
+				'</select></div>';
+		}
+		return '<div class="field"><label>' + esc(f[1]) + '</label>' +
+			'<input class="input" type="number" step="any" data-set="server:' + esc(f[0]) + '" value="' + esc(sv[f[0]]) + '"></div>';
+	}).join('');
 	$('set-voteWithoutPrefix').checked = !!g.voteWithoutPrefix;
 	$('set-sendVia').checked = sv.sendVia === 'rest';
+	$('ov-fit').checked = sv.overlayFit !== false;
+	$('ov-sound').checked = sv.overlaySound !== false;
 	$('backups-note').textContent = 'Копий прогресса: ' + (st.backups.length || 0) +
 		(st.backups.length ? ' (последняя: ' + st.backups[0] + ')' : '');
+	updateOverlayUrl();
+}
+
+/* ------------------------------------------------------------ оверлей для OBS */
+var OVERLAY_FIELDS = [
+	['overlayTheme', 'Тема оверлея', 'select', [
+		['classic', 'Классика'], ['pixel', 'Пиксель'], ['neon', 'Неон'],
+		['parchment', 'Пергамент'], ['terminal', 'Терминал'], ['winter', 'Зима ❄'],
+	]],
+	['overlayScale', 'Масштаб текста (?scale=), если без автоподгонки'],
+	['overlayWidth', 'Ширина макета (?w=), если без автоподгонки'],
+];
+
+function overlayUrl() {
+	var p = [], sv = S && S.settings ? S.settings.server : {};
+	var fit = $('ov-fit') ? $('ov-fit').checked : (sv.overlayFit !== false);
+	var sound = $('ov-sound') ? $('ov-sound').checked : (sv.overlaySound !== false);
+	var theme = sv.overlayTheme || 'classic';
+	if (theme && theme !== 'classic') p.push('theme=' + encodeURIComponent(theme));
+	if (fit) {
+		p.push('fit=1');
+	} else {
+		var sc = Number(sv.overlayScale) || 1;
+		var w = Number(sv.overlayWidth) || 560;
+		if (sc !== 1) p.push('scale=' + sc);
+		if (w !== 560) p.push('w=' + w);
+	}
+	if (!sound) p.push('sound=0');
+	return location.origin + '/overlay' + (p.length ? '?' + p.join('&') : '');
+}
+
+function updateOverlayUrl() {
+	var el = $('overlay-url');
+	if (el) el.value = overlayUrl();
+}
+
+function copyOverlayUrl() {
+	var url = overlayUrl();
+	function done() { toast('Адрес оверлея скопирован — вставь в источник «Браузер»'); }
+	if (navigator.clipboard && navigator.clipboard.writeText) {
+		navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
+	} else { fallbackCopy(url); done(); }
+}
+
+function fallbackCopy(text) {
+	var ta = document.createElement('textarea');
+	ta.value = text;
+	document.body.appendChild(ta);
+	ta.select();
+	try { document.execCommand('copy'); } catch (e) { /* ручное копирование */ }
+	document.body.removeChild(ta);
 }
 
 function saveSettings() {
@@ -278,12 +341,14 @@ function saveSettings() {
 			if (parts[1] === 'tag' && v === '') body.game.tag = '';
 		} else {
 			var num = Number(v);
-			var isNum = ['mcPort', 'sendInterval', 'maxLen', 'rateLimitPerMin'].indexOf(parts[1]) >= 0;
+			var isNum = ['mcPort', 'sendInterval', 'maxLen', 'rateLimitPerMin', 'overlayScale', 'overlayWidth'].indexOf(parts[1]) >= 0;
 			body.server[parts[1]] = (isNum && v !== '' && !isNaN(num)) ? num : v;
 		}
 	});
 	body.game.voteWithoutPrefix = $('set-voteWithoutPrefix').checked;
 	body.server.sendVia = $('set-sendVia').checked ? 'rest' : 'ws';
+	body.server.overlayFit = $('ov-fit').checked;
+	body.server.overlaySound = $('ov-sound').checked;
 	return cmd(body).then(function () {
 		settingsShown = false;
 		toast('Настройки сохранены');
@@ -309,7 +374,7 @@ function renderDemo(st, force) {
 /* ------------------------------------------------------------ справка */
 var THEMES_GALLERY = [
 	['classic', 'Классика'], ['pixel', 'Пиксель'], ['neon', 'Неон'],
-	['parchment', 'Пергамент'], ['terminal', 'Терминал'],
+	['parchment', 'Пергамент'], ['terminal', 'Терминал'], ['winter', 'Зима ❄'],
 ];
 var thumbsDone = false;
 function renderHelp(st, force) {
@@ -389,6 +454,10 @@ document.addEventListener('keydown', function (e) {
 });
 
 $('settings-save').addEventListener('click', saveSettings);
+$('ov-fit').addEventListener('change', updateOverlayUrl);
+$('ov-sound').addEventListener('change', updateOverlayUrl);
+$('overlay-settings').addEventListener('input', updateOverlayUrl);
+$('overlay-copy').addEventListener('click', copyOverlayUrl);
 $('demo-toggle').addEventListener('click', function () {
 	if (!S) return;
 	cmd({ type: 'demo', value: !S.demo }).then(function (r) {

@@ -371,6 +371,27 @@ function say(app, name, text, service, roles) {
 		}
 	});
 
+	await test('настройки оверлея хранятся и отдаются (тема, масштаб, автоподгонка, звук)', async function () {
+		var dir4 = tmpDir();
+		var app4 = await startApp(dir4);
+		try {
+			await post(app4.base + '/api/cmd', { type: 'settings', server: {
+				overlayTheme: 'winter', overlayScale: 1.3, overlayWidth: 700, overlayFit: true, overlaySound: false,
+			} });
+			var st = await get(app4.base + '/api/state');
+			var ov = st.settings.server;
+			assert.equal(ov.overlayTheme, 'winter');
+			assert.equal(ov.overlayScale, 1.3);
+			assert.equal(ov.overlayWidth, 700);
+			assert.equal(ov.overlayFit, true);
+			assert.equal(ov.overlaySound, false);
+			var saved = JSON.parse(fs.readFileSync(path.join(dir4, 'config.json'), 'utf8'));
+			assert.equal(saved.server.overlayTheme, 'winter', 'настройки оверлея в config.json');
+		} finally {
+			await new Promise(function (r) { app4.close(); setTimeout(r, 50); });
+		}
+	});
+
 	if (failures) {
 		console.log('\nПровалено тестов: ' + failures);
 		process.exit(1);

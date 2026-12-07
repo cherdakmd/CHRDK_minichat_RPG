@@ -119,6 +119,20 @@
       </div>
     </div>
     <div class="card">
+      <div class="card-title">Оверлей для OBS</div>
+      <p class="muted-sm">Настрой вид и звук оверлея — скопируй готовый адрес в источник «Браузер».
+      Автоподгонка тянет оверлей под любой размер источника (потянул в OBS — текст сам крупнее).</p>
+      <div id="overlay-settings" class="form-grid"></div>
+      <label class="check"><input type="checkbox" id="ov-fit"> Автоподгонка под размер источника (?fit=1)</label>
+      <label class="check"><input type="checkbox" id="ov-sound"> Звуки событий в оверлее</label>
+      <div class="row">
+        <input class="input" id="overlay-url" readonly style="flex:1">
+        <button id="overlay-copy" class="btn">📋 Скопировать</button>
+      </div>
+      <p class="muted-sm">Размер источника при автоподгонке: любой (советуем 560×1200 или шире).
+      Без автоподгонки: ширина = <code>ширина ÷ масштаб</code>, по умолчанию 560.</p>
+    </div>
+    <div class="card">
       <div class="card-title">Прогресс</div>
       <p class="muted-sm">Герои хранятся на сервере: <code>saves/heroes.json</code>, ежедневные копии —
       <code>saves/backups/</code>. Экспорт можно открыть на другой машине через «Импорт».</p>

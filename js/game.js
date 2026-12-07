@@ -1494,9 +1494,10 @@
 				buffs: S.buffs.filter(function (x) { return x.until > t; }).map(function (x) {
 					return { name: x.name, desc: buffDesc(x), left: (x.until - t) / 1000 };
 				}),
-				top: topHeroes(5).map(function (h) {
-					return { name: h.name, icon: cls(h).icon, cls: cls(h).name, level: h.level, gold: h.gold, down: h.hp <= 0 };
-				}),
+			top: topHeroes(5).map(function (h) {
+				return { name: h.name, icon: cls(h).icon, cls: cls(h).name, level: h.level, gold: h.gold, down: h.hp <= 0,
+					hp: Math.max(0, h.hp), maxHp: maxHp(h) };
+			}),
 				feed: S.feed.slice(0, 8),
 				ritual: cfg.viewerSummon && !b && !v && cfg.summonTarget > 0 ? {
 					count: S.ritual.count,
@@ -1529,6 +1530,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.5.1',
+		version: '1.6.0-rc1',
 	};
 }));
