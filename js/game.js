@@ -365,8 +365,18 @@
 			h.gold = Math.max(0, h.gold + amount);
 			return h.gold - before;
 		}
+		function bar(cur, max, len) {
+			// ▰▰▰▱▱ 32/50 — визуальная шкала для чата (видна и без оверлея)
+			len = len || 10;
+			cur = Math.max(0, Math.min(cur || 0, max));
+			var fill = Math.round(cur / Math.max(1, max) * len);
+			if (cur > 0 && fill === 0) fill = 1; // герой жив — хотя бы сегмент
+			var s = '';
+			for (var i = 0; i < len; i++) s += i < fill ? '▰' : '▱';
+			return s + ' ' + Math.round(cur) + '/' + Math.round(max);
+		}
 		function hpStr(h) {
-			return '❤ ' + Math.max(0, h.hp) + '/' + maxHp(h);
+			return '❤ ' + bar(Math.max(0, h.hp), maxHp(h));
 		}
 		function levelNote(h, r) {
 			return r.ups ? ' 🎉 Уровень ' + h.level + '!' : '';
@@ -533,10 +543,10 @@
 			}
 			// тихий режим: первый взнос объявляет старт, дальше прогресс только каждые N взносов
 			if (S.ritual.count === 1) {
-				broadcast('🔥 Чат начал ритуал призыва босса! Все вместе: !зов (' + S.ritual.count + '/' + cfg.summonTarget + ')');
+				broadcast('🔥 Чат начал ритуал призыва босса! Все вместе: !зов ' + bar(S.ritual.count, cfg.summonTarget));
 				eventEmit('ritual_start', '🔥 Ритуал начался!', ctx.name + ' сделал первый взнос — !зов');
 			} else if (cfg.summonAnnounceEvery > 0 && S.ritual.count % cfg.summonAnnounceEvery === 0) {
-				broadcast('🔥 Ритуал призыва: ' + S.ritual.count + '/' + cfg.summonTarget + ' — зови чат: !зов');
+				broadcast('🔥 Ритуал призыва: ' + bar(S.ritual.count, cfg.summonTarget) + ' — зови чат: !зов');
 				eventEmit('ritual_progress', '🔥 Ритуал ' + S.ritual.count + '/' + cfg.summonTarget, 'Чат зовёт босса');
 			}
 		}
@@ -662,7 +672,7 @@
 
 		H.me = function (ctx) {
 			var e = ensureHero(ctx), h = e.hero, c = cls(h);
-			var s = c.icon + ' ' + c.name + ', ур. ' + h.level + ' (XP ' + h.xp + '/' + xpNeed(h.level) + ') · ' +
+			var s = c.icon + ' ' + c.name + ', ур. ' + h.level + ' (⭐ ' + bar(h.xp, xpNeed(h.level)) + ') · ' +
 				hpStr(h) + ' · ⚔ ' + atk(h) + ' 🛡 ' + def(h) + ' · 💰 ' + h.gold + ' · 🧪 ' + h.potions + ' · 💎 ' + (h.coins || 0) + ' · ' +
 				C.weapons[h.weapon] + ' / ' + C.armors[h.armor];
 			if (isDown(h)) s += ' · 💤 без сознания (' + fmtSec((h.downUntil - now()) / 1000) + ')';
@@ -930,7 +940,7 @@
 				damage: dict(), hits: [], lastHitter: '', reason: reason || '', hitsSinceSummary: 0,
 			};
 			broadcast(base.icon + ' РЕЙД! ' + base.name + ' ' + base.intro + (reason ? ' (' + reason + ')' : '') +
-				' ❤ ' + maxHpB + '. Все в бой: !удар и !навык — у вас ' + fmtSec(cfg.bossDuration) + '!');
+				' ❤ ' + bar(maxHpB, maxHpB) + '. Все в бой: !удар и !навык — у вас ' + fmtSec(cfg.bossDuration) + '!');
 			live('Рейд-босс: ' + base.name, base.intro + ' Пишите !удар');
 			log('boss', base.icon + ' Появился босс: ' + base.name + ' (❤ ' + maxHpB + ')');
 			eventEmit('boss', base.icon + ' ' + base.name, 'РЕЙД! ' + (reason || base.intro) + ' · ❤ ' + maxHpB);
@@ -1041,7 +1051,7 @@
 		function bossSummary() {
 			var b = S.boss;
 			var top = bossTop(3).map(function (x) { return x.name + ' ' + x.dmg; }).join(', ');
-			return b.icon + ' ' + b.name + ': ❤ ' + Math.max(0, b.hp) + '/' + b.maxHp + ' · осталось ' +
+			return b.icon + ' ' + b.name + ': ❤ ' + bar(Math.max(0, b.hp), b.maxHp) + ' · осталось ' +
 				fmtSec((b.endsAt - now()) / 1000) + (top ? ' · лидеры: ' + top : ' · пишите !удар');
 		}
 
@@ -1120,7 +1130,7 @@
 					var h = S.heroes[x.key];
 					if (h) addXp(h, 10);
 				});
-				broadcast('⌛ ' + b.icon + ' Босс «' + b.name + '» сбежал, у него оставалось ❤ ' + b.hp + '. Участники получают по 10 XP — в следующий раз!');
+				broadcast('⌛ ' + b.icon + ' Босс «' + b.name + '» сбежал, у него оставалось ❤ ' + bar(b.hp, b.maxHp) + '. Участники получают по 10 XP — в следующий раз!');
 				log('boss', '⌛ Босс «' + b.name + '» сбежал (❤ ' + b.hp + ')');
 				eventEmit('boss_leave', '⌛ ' + b.name + ' сбежал', 'Осталось ❤ ' + b.hp + ' — в следующий раз!');
 			}
@@ -1374,7 +1384,7 @@
 						if (S.boss && t >= b.nextSummaryAt) {
 							b.nextSummaryAt = t + cfg.summaryEvery * 1000;
 							if (b.hitsSinceSummary > 0) broadcast(bossSummary());
-							else broadcast(b.icon + ' Босс «' + b.name + '» всё ещё здесь (❤ ' + b.hp + ')! Пишите !удар — осталось ' + fmtSec((b.endsAt - t) / 1000));
+							else broadcast(b.icon + ' Босс «' + b.name + '» всё ещё здесь (❤ ' + bar(b.hp, b.maxHp) + ')! Пишите !удар — осталось ' + fmtSec((b.endsAt - t) / 1000));
 							b.hitsSinceSummary = 0;
 						}
 					}
@@ -1519,6 +1529,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.5.0',
+		version: '1.5.1',
 	};
 }));
