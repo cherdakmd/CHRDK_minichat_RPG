@@ -40,6 +40,9 @@
 		donationBuffMinutes: 5,   // длительность «Щедрости мецената» (донат вне рейда)
 		activeMinutes: 10,        // кто писал за N минут — считается активным
 		startGold: 20,
+		allowLink: true,          // связывать героя с другими платформами (!привязать)
+		linkCooldown: 60,         // сек между генерациями кода привязки
+		linkCodeTtl: 300,         // сек жизни кода привязки
 		admins: '',               // доп. админы через запятую (владелец и модеры — всегда)
 	};
 
@@ -97,6 +100,8 @@
 		help: ['rpg', 'рпг', 'помощь', 'команды', 'help', 'игра'],
 		raid: ['рейд', 'raid'],
 		event: ['событие', 'event'],
+		link: ['привязать', 'link', 'связать'],
+		unlink: ['отвязать', 'unlink', 'разъединить'],
 	};
 	var CMD = dict();
 	Object.keys(ALIASES).forEach(function (k) {
@@ -126,6 +131,8 @@
 			boss: null,
 			vote: null,
 			duels: dict(),         // ключ вызванного -> { from, stake, expires }
+			links: dict(),         // аккаунт 'Service:userId' -> ключ героя другой платформы
+			linkCodes: dict(),     // код привязки -> { key, raw, expires } (не сохраняется)
 			feed: [],
 			lastEvents: [],
 			paused: false,
@@ -209,8 +216,13 @@
 		}
 
 		/* ---------------- герои */
-		function keyOf(ctx) {
+		function rawKeyOf(ctx) {
 			return (ctx.service || 'Chat') + ':' + norm(ctx.userId || ctx.name);
+		}
+		function keyOf(ctx) {
+			var k = rawKeyOf(ctx);
+			// привязка: аккаунт другой платформы играет тем же героем
+			return (S.links[k] && S.heroes[S.links[k]]) ? S.links[k] : k;
 		}
 		function cls(h) {
 			return C.classes[h.cls] || C.classes.warrior;
@@ -243,7 +255,8 @@
 			var h = S.heroes[keyOf(ctx)];
 			if (h) {
 				h.lastSeen = now();
-				if (ctx.name && h.name !== ctx.name) h.name = ctx.name;
+				// ник обновляется только со своего ключа: связанная платформа не переименовывает чужого героя
+				if (ctx.name && h.name !== ctx.name && rawKeyOf(ctx) === h.key) h.name = ctx.name;
 				checkRevive(h);
 			}
 			return h;
@@ -342,7 +355,8 @@
 			if (cdLeft(h, 'help', 60) > 0 && h.key) return;
 			if (h.key) startCd(h, 'help');
 			reply(ctx, 'Chat RPG: !герой [воин/маг/лучник/жрец] · !поход · !я · !отдых · !зелье · !магазин · ' +
-				'!купить · !дуэль ник [ставка] · !топ · в рейде: !удар, !навык · в событиях: !1 !2 !3');
+				'!купить · !дуэль ник [ставка] · !топ · в рейде: !удар, !навык · в событиях: !1 !2 !3' +
+				(cfg.allowLink ? ' · играешь на нескольких платформах: !привязать' : ''));
 		};
 
 		H.hero = function (ctx, args) {
@@ -359,6 +373,77 @@
 			reply(ctx, 'рождён герой ' + c.icon + ' ' + c.name + ' ' + h.name + '! ' + hpStr(h) + ', ⚔ ' + atk(h) +
 				', навык — ' + c.skill.name + '. Дальше: !поход, !я, !магазин' +
 				(want ? '' : ' (класс выпал случайно, сменить — !класс маг)'));
+		};
+
+		/* ---------------- привязка героя к другой платформе */
+		var CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+		function betterHero(a, b) {
+			if (!a) return b;
+			if (!b) return a;
+			if (b.level !== a.level) return b.level > a.level ? b : a;
+			if (b.xp !== a.xp) return b.xp > a.xp ? b : a;
+			return b.gold > a.gold ? b : a;
+		}
+
+		H.link = function (ctx, args) {
+			if (!cfg.allowLink) return reply(ctx, 'привязка героев выключена стримером');
+			var raw = rawKeyOf(ctx);
+			if (!args.length) {
+				var already = !!(S.links[raw] && S.heroes[S.links[raw]]);
+				var h = heroOf(ctx);
+				if (!h) return reply(ctx, 'сначала создай героя: !герой');
+				if (cdLeft(h, 'link', cfg.linkCooldown) > 0) {
+					if (warnOnce(h, 'link')) reply(ctx, 'код привязки уже выдан — ищи его выше или подожди ' + fmtSec(cdLeft(h, 'link', cfg.linkCooldown)));
+					return;
+				}
+				var code = '';
+				for (var i = 0; i < 4; i++) code += CODE_ABC[rint(0, CODE_ABC.length - 1)];
+				S.linkCodes[code] = { key: h.key, raw: raw, expires: now() + cfg.linkCodeTtl * 1000 };
+				startCd(h, 'link');
+				changed();
+				return reply(ctx, (already ? 'этот аккаунт уже играет общим героем — код для ещё одной платформы: ' : 'код привязки: ') +
+					code + ' — напиши !привязать ' + code +
+					' в чате другой платформы (действует ' + fmtSec(cfg.linkCodeTtl) + ')');
+			}
+			var code = norm(args.join('')).toUpperCase();
+			var c = S.linkCodes[code];
+			if (!c || c.expires <= now() || !S.heroes[c.key]) {
+				delete S.linkCodes[code];
+				return reply(ctx, 'код не найден или истёк — сгенерируй новый: ' + ('!привязать'));
+			}
+			if (c.raw === raw) return reply(ctx, 'это код твоей же платформы — открой чат другой платформы и напиши код там');
+			var mine = S.heroes[keyOf(ctx)];
+			if (mine && mine.key === c.key) return reply(ctx, 'уже привязан ✓');
+			var target = S.heroes[c.key];
+			var winner = betterHero(target, mine);
+			var loser = (winner === target) ? mine : target;
+			if (loser) {
+				winner.gold += loser.gold;
+				winner.potions += loser.potions;
+				winner.bossDamage = (winner.bossDamage || 0) + (loser.bossDamage || 0);
+				winner.kills += loser.kills;
+				winner.duelsWon += loser.duelsWon;
+				delete S.heroes[loser.key];
+				for (var lk in S.links) if (S.links[lk] === loser.key) S.links[lk] = winner.key;
+			}
+			S.links[raw] = winner.key;
+			S.links[c.raw] = winner.key;
+			delete S.linkCodes[code];
+			changed();
+			log('buff', '🔗 ' + ctx.name + ' связал платформы — герой «' + winner.name + '» теперь один');
+			reply(ctx, '✅ Привязано! Теперь у тебя один герой «' + winner.name + '» (ур. ' + winner.level + ')' +
+				(loser ? ' — золото и зелья перенесены' : '') + '. Отвязать: ' + ('!отвязать'));
+		};
+
+		H.unlink = function (ctx) {
+			if (!cfg.allowLink) return reply(ctx, 'привязка героев выключена стримером');
+			var raw = rawKeyOf(ctx);
+			if (!S.links[raw]) return reply(ctx, 'этот аккаунт ни к чему не привязан');
+			var heroName = (S.heroes[S.links[raw]] || {}).name || '';
+			delete S.links[raw];
+			changed();
+			reply(ctx, 'привязка снята' + (heroName ? ' — герой «' + heroName + '» остался на других платформах. ' : '. ') +
+				'Здесь можно создать своего: ' + ('!герой'));
 		};
 
 		H.cls = function (ctx, args) {
@@ -1074,6 +1159,8 @@
 			var before = S.buffs.length;
 			S.buffs = S.buffs.filter(function (b) { return b.until > t; });
 			if (S.buffs.length !== before) changed();
+			// коды привязки живут недолго
+			for (var ck in S.linkCodes) if (S.linkCodes[ck].expires <= t) delete S.linkCodes[ck];
 
 			if (!S.paused) {
 				var b = S.boss;
@@ -1119,7 +1206,7 @@
 			for (var k in S.heroes) heroes[k] = S.heroes[k];
 			return JSON.stringify({
 				v: SAVE_VERSION, savedAt: now(), heroes: heroes, stats: S.stats,
-				buffs: S.buffs, lastEvents: S.lastEvents,
+				buffs: S.buffs, lastEvents: S.lastEvents, links: S.links,
 			});
 		}
 
@@ -1145,6 +1232,11 @@
 				if (o.stats) for (var s in S.stats) S.stats[s] = Number(o.stats[s]) || 0;
 				S.buffs = Array.isArray(o.buffs) ? o.buffs.filter(function (b) { return b && b.until > now(); }) : [];
 				S.lastEvents = Array.isArray(o.lastEvents) ? o.lastEvents.filter(function (i) { return C.events[i]; }) : [];
+				S.links = dict();
+				Object.keys(o.links || {}).forEach(function (k) {
+					if (typeof o.links[k] === 'string' && o.links[k]) S.links[k] = o.links[k];
+				});
+				S.linkCodes = dict();
 				return true;
 			} catch (e) {
 				return false;
@@ -1212,6 +1304,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.0.0',
+		version: '1.3.0',
 	};
 }));

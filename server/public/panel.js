@@ -218,6 +218,7 @@ var GAME_FIELDS = [
 	['donationBuffMinutes', 'Минут «Щедрости мецената»'],
 	['activeMinutes', 'Минут активности зрителя'],
 	['startGold', 'Стартовое золото героя'],
+	['allowLink', 'Привязка героя между платформами (!привязать)', 'bool'],
 ];
 var SERVER_FIELDS = [
 	['mcHost', 'Хост MiniChat'],
@@ -230,6 +231,10 @@ function renderSettings(st, force) {
 	settingsShown = true;
 	var g = st.settings.game, sv = st.settings.server;
 	$('game-settings').innerHTML = GAME_FIELDS.map(function (f) {
+		if (f[2] === 'bool') {
+			return '<div class="field"><label>' + esc(f[1]) + '</label>' +
+				'<input type="checkbox" data-set="game:' + esc(f[0]) + '"' + (g[f[0]] ? ' checked' : '') + '></div>';
+		}
 		return '<div class="field"><label>' + esc(f[1]) + '</label>' +
 			'<input class="input" data-set="game:' + esc(f[0]) + '" value="' + esc(g[f[0]]) + '"></div>';
 	}).join('');
@@ -249,6 +254,7 @@ function saveSettings() {
 		var parts = el.dataset.set.split(':');
 		var v = el.value;
 		if (parts[0] === 'game') {
+			if (el.type === 'checkbox') { body.game[parts[1]] = el.checked; return; }
 			var num = Number(v);
 			body.game[parts[1]] = (v !== '' && !isNaN(num)) ? num : v;
 			if (parts[1] === 'tag' && v === '') body.game.tag = '';
