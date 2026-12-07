@@ -15,7 +15,7 @@ function fmtSec(s) {
 
 // параметры
 var qs = new URLSearchParams(location.search);
-var THEMES = ['classic', 'pixel', 'neon', 'parchment', 'terminal'];
+var THEMES = ['classic', 'pixel', 'neon', 'parchment', 'terminal', 'winter'];
 var theme = qs.get('theme');
 if (!theme) {
 	try { theme = localStorage.getItem('chatrpg.overlayTheme'); } catch (e) { /* приватный режим */ }
@@ -24,32 +24,50 @@ if (!theme || THEMES.indexOf(theme) < 0) theme = 'classic';
 document.body.dataset.theme = theme;
 try { localStorage.setItem('chatrpg.overlayTheme', theme); } catch (e) { /* ладно */ }
 var scale = Math.min(3, Math.max(0.3, parseFloat(qs.get('scale')) || 1));
-var width = Math.min(900, Math.max(260, parseInt(qs.get('w'), 10) || 420));
+var width = Math.min(1100, Math.max(260, parseInt(qs.get('w'), 10) || 560));
+var FIT = qs.get('fit') === '1';
 var stage = $('stage');
 stage.style.width = width + 'px';
-stage.style.transform = 'scale(' + scale + ')';
-stage.style.height = (window.innerHeight / scale) + 'px';
-stage.style.overflow = 'hidden';
+
+// ?fit=1 — подгонка под размер источника OBS: ширина макета всегда 560,
+// масштаб считается из реальной ширины окна и обновляется при resize.
+function applySize() {
+	if (FIT) scale = Math.max(0.3, Math.min(3, window.innerWidth / width));
+	stage.style.transform = 'scale(' + scale + ')';
+	stage.style.height = (window.innerHeight / scale) + 'px';
+	stage.style.overflow = 'hidden';
+}
+applySize();
+window.addEventListener('resize', applySize);
+initSnow();
 
 var last = '';
 
 function bossHtml(b) {
+	var pct = Math.max(0, Math.min(1, b.pct));
+	var hue = Math.round(pct * 110); // 110 (зелёный) → 0 (красный)
+	var enraged = pct <= 0.25;
+	var bar = '<div class="bar"><div class="bar-fill bar-hp' + (enraged ? ' bar-rage' : '') + '" style="width:' +
+		(pct * 100).toFixed(1) + '%;background:linear-gradient(180deg,hsl(' + hue + ',85%,62%),hsl(' + hue + ',80%,42%))"></div></div>';
+	var top = (b.top || []).map(function (t, i) {
+		return '<span' + (i === 0 ? ' class="mvp"' : '') + '>' + (i === 0 ? '👑 ' : '') + (i + 1) + '. <b>' + esc(t.name) + '</b> — ' + t.dmg + '</span>';
+	}).join('');
 	return '<div class="boss-head"><span class="boss-icon">' + b.icon + '</span>' +
 		'<div class="boss-name"><b>' + esc(b.name) + '</b><span class="boss-timer">⏳ ' + fmtSec(b.left) + '</span></div></div>' +
-		'<div class="bar"><div class="bar-fill bar-hp" style="width:' + Math.max(0, Math.min(100, b.pct * 100)) + '%"></div></div>' +
-		'<div class="boss-foot"><span class="muted">❤ ' + b.hp + ' / ' + b.maxHp + '</span><span class="muted">⚔ ' + b.fighters + '</span></div>' +
-		'<div class="boss-top">' + (b.top || []).map(function (t, i) {
-			return '<span>' + (i + 1) + '. <b>' + esc(t.name) + '</b> — ' + t.dmg + '</span>';
-		}).join('') + '</div>';
+		bar +
+		'<div class="boss-foot"><span class="muted">❤ ' + b.hp + ' / ' + b.maxHp + '</span>' +
+		(enraged ? '<span class="boss-rage">🔥 БОСС В ЯРОСТИ!</span>' : '<span class="muted">⚔ ' + b.fighters + '</span>') + '</div>' +
+		'<div class="boss-top">' + top + '</div>';
 }
 
 function voteHtml(v) {
 	return '<div class="vote-head"><b>' + esc(v.title) + '</b><span class="vote-timer">' + fmtSec(v.left) + '</span></div>' +
 		'<p class="muted" style="margin:6px 0 0">' + esc(v.text) + '</p>' +
-		v.options.map(function (o) {
-			return '<div class="vote-opt"><div class="vote-label"><span>!' + o.n + ' — ' + esc(o.label) + '</span><span>' + o.votes + '</span></div>' +
-				'<div class="bar"><div class="bar-fill bar-vote-opt" style="width:' + Math.round(o.pct * 100) + '%"></div></div></div>';
-		}).join('') +
+	v.options.map(function (o) {
+		return '<div class="vote-opt"><div class="vote-label"><span>!' + o.n + ' — ' + esc(o.label) + '</span>' +
+			'<span class="vote-pct">' + Math.round(o.pct * 100) + '% · ' + o.votes + '</span></div>' +
+			'<div class="bar"><div class="bar-fill bar-vote-opt" style="width:' + Math.round(o.pct * 100) + '%"></div></div></div>';
+	}).join('') +
 		'<div class="vote-total muted">Голосов: ' + v.total + '</div>';
 }
 
@@ -64,6 +82,7 @@ function renderRitual(v) {
 	var show = !!(r && r.count > 0);
 	el.hidden = !show;
 	if (!show) return;
+	el.classList.toggle('hot', r.pct >= 0.75); // разгорается — вот-вот босс
 	$('ritual-count').textContent = r.count + ' / ' + r.target;
 	$('ritual-bar').style.width = Math.round(Math.max(0, Math.min(1, r.pct)) * 100) + '%';
 }
@@ -71,9 +90,11 @@ function renderRitual(v) {
 function topHtml(top) {
 	var medals = ['🥇', '🥈', '🥉', '4.', '5.'];
 	return top.map(function (h, i) {
+		var hpPct = h.maxHp ? Math.round(Math.max(0, h.hp) / h.maxHp * 100) : 100;
 		return '<div class="top-row"><span class="medal">' + medals[i] + '</span>' +
 			'<span>' + h.icon + '</span><span class="nm">' + esc(h.name) + (h.down ? ' <span class="down">✖</span>' : '') + '</span>' +
-			'<span class="lvl">' + h.level + ' ур · ' + h.gold + '💰</span></div>';
+			'<span class="lvl">' + h.level + ' ур · ' + h.gold + '💰</span>' +
+			'<span class="hpbar"><span style="width:' + hpPct + '%"></span></span></div>';
 	}).join('') || '<div class="muted">Героев пока нет — напишите !герой в чат!</div>';
 }
 
@@ -91,6 +112,8 @@ function render(v) {
 	var buffs = v.buffs || [];
 	$('buffs').hidden = !buffs.length;
 	if (buffs.length) $('buffs').innerHTML = buffsHtml(buffs);
+	var count = $('top-count');
+	if (count) count.textContent = v.heroCount ? '⚔ героев: ' + v.heroCount + ' · в строю: ' + (v.active || 0) : '';
 	$('top').innerHTML = topHtml(v.top || []);
 	$('feed').innerHTML = feedHtml(v.feed);
 	renderRitual(v);
@@ -164,7 +187,7 @@ function showToast(ev) {
 	var box = $('toasts');
 	if (box.children.length >= 3) box.removeChild(box.firstChild);
 	var el = document.createElement('div');
-	el.className = 'toast-pop' + (st.cls ? ' t-' + st.cls : '');
+		el.className = 'toast-pop' + (st.cls ? ' t-' + st.cls : '');
 	el.style.setProperty('--t-c', st.c);
 	el.style.setProperty('--t-g', st.g);
 	el.innerHTML = '<span class="t-ico">' + (st.ico || '⚔') + '</span>' +
@@ -179,7 +202,45 @@ function showToast(ev) {
 		void fx.offsetWidth; // перезапуск анимации
 		fx.classList.add('flash');
 	}
+	if (ev.type === 'boss_kill' || ev.type === 'level') confetti(ev.type === 'boss_kill' ? ['#FFD34D', '#FF9F43', '#4AD07E', '#5AA9FF', '#FF6B9D'] : ['#4AD07E', '#FFD34D', '#B967FF']);
 	playSound(st.sound);
+}
+
+/* конфетти из CSS-частиц (победа над боссом, новый уровень) */
+function confetti(colors) {
+	var fx = $('fx'), n = 36;
+	for (var i = 0; i < n; i++) {
+		var p = document.createElement('span');
+		p.className = 'confetti';
+		p.style.left = Math.random() * 100 + '%';
+		p.style.background = colors[i % colors.length];
+		p.style.animationDelay = (Math.random() * 0.6) + 's';
+		p.style.animationDuration = (1.8 + Math.random() * 1.4) + 's';
+		var w = 5 + Math.round(Math.random() * 5);
+		p.style.width = w + 'px';
+		p.style.height = (w + 6) + 'px';
+		fx.appendChild(p);
+	}
+	setTimeout(function () {
+		Array.prototype.forEach.call(fx.querySelectorAll('.confetti'), function (x) { x.remove(); });
+	}, 3600);
+}
+
+/* снегопад для зимней темы */
+function initSnow() {
+	if (theme !== 'winter') return;
+	var fx = $('fx');
+	for (var i = 0; i < 40; i++) {
+		var f = document.createElement('span');
+		f.className = 'snowflake';
+		f.textContent = '❄';
+		f.style.left = Math.random() * 100 + '%';
+		f.style.animationDuration = (6 + Math.random() * 8) + 's';
+		f.style.animationDelay = (-Math.random() * 12) + 's';
+		f.style.fontSize = (9 + Math.random() * 14) + 'px';
+		f.style.opacity = 0.35 + Math.random() * 0.5;
+		fx.appendChild(f);
+	}
 }
 
 function processEvents(events) {

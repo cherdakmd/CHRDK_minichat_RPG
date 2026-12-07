@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="660" viewBox="0 0 420 660">
+<defs><filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000" flood-opacity="0.35"/></filter></defs>
+<filter id="wg" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#8FD3FF" flood-opacity="0.35"/></filter>
+<g filter="">
+<rect x="20" y="16" width="380" height="56" rx="16" fill="('#0D1526', 0.82)" fill-opacity="0.82" stroke="#8FD3FF" stroke-opacity="0.4" stroke-width="1"/>
+<rect x="32" y="28" width="32" height="32" rx="10" fill="#8FD3FF" fill-opacity="0.14" stroke="#8FD3FF" stroke-opacity="0.5" stroke-width="1"/>
+<text x="40" y="40" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#D6F1FF" >⚔</text>
+<text x="76" y="45" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#8FD3FF" filter="url(#ng)">Chat RPG</text>
+<text x="386" y="38" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#9FB9D8" text-anchor="end">героев: 12</text>
+<circle cx="386" cy="52" r="5" fill="#7FE3B0"/><circle cx="386" cy="52" r="5" fill="none" stroke="#4AD07E" stroke-opacity="0.5"><animate attributeName="r" values="5;9" dur="2s" repeatCount="indefinite"/><animate attributeName="stroke-opacity" values="0.5;0" dur="2s" repeatCount="indefinite"/></circle>
+<rect x="20" y="84" width="380" height="208" rx="16" fill="('#0D1526', 0.82)" fill-opacity="0.82" stroke="#8FD3FF" stroke-opacity="0.4" stroke-width="1"/>
+<rect x="21" y="85" width="378" height="80" rx="15" fill="#FF6B81" fill-opacity="0.10"/>
+<rect x="34" y="98" width="56" height="56" rx="14" fill="#FF6B81" fill-opacity="0.22" stroke="#FF6B81" stroke-opacity="0.6" stroke-width="1"/>
+<text x="62" y="136" font-family="Arial, sans-serif" font-size="30" font-weight="400" fill="#EAF4FF" text-anchor="middle">👺</text>
+<text x="104" y="110" font-family="Arial, sans-serif" font-size="10" font-weight="800" fill="#FF6B81" letter-spacing="2">РЕЙД-БОСС</text>
+<text x="104" y="134" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#EAF4FF" >Тролль-великан</text>
+<text x="104" y="152" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#9FB9D8" >⏳ 2:41 · бойцов: 6</text>
+<rect x="34" y="174" width="352" height="20" rx="10" fill="#000" fill-opacity="0.5" stroke="#FFF" stroke-opacity="0.14" stroke-width="1"/><linearGradient id="hp-winter" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6B81"/><stop offset="1" stop-color="#4E86B8"/></linearGradient><rect x="36" y="176" width="215" height="16" rx="8" fill="url(#hp-neon)" /><rect x="36" y="176" width="215" height="8" rx="8" fill="#FFF" opacity="0.18"/><text x="210.0" y="188.5" font-family="Arial, sans-serif" font-size="12.5" font-weight="700" fill="#EAF4FF" text-anchor="middle">❤ 122 / 323</text>
+<text x="36" y="212" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#EAF4FF" >🥇</text>
+<text x="60" y="212" font-family="Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EAF4FF" >ProstoMax</text>
+<text x="384" y="212" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#8FD3FF" text-anchor="end">148</text>
+<text x="36" y="236" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#EAF4FF" >🥈</text>
+<text x="60" y="236" font-family="Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EAF4FF" >NightOwl</text>
+<text x="384" y="236" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#8FD3FF" text-anchor="end">96</text>
+<text x="36" y="260" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#EAF4FF" >🥉</text>
+<text x="60" y="260" font-family="Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EAF4FF" >xX_Kotik_Xx</text>
+<text x="384" y="260" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#8FD3FF" text-anchor="end">54</text>
+<text x="210.0" y="280" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#9FB9D8" text-anchor="middle">Пиши в чат  !удар  и  !навык</text>
+<rect x="20" y="304" width="380" height="148" rx="16" fill="('#0D1526', 0.82)" fill-opacity="0.82" stroke="#8FD3FF" stroke-opacity="0.4" stroke-width="1"/>
+<text x="36" y="330" font-family="Arial, sans-serif" font-size="16.5" font-weight="700" fill="#8FD3FF" >🏆 Герои</text>
+<text x="36" y="356" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#9FB9D8" >🥇</text>
+<text x="62" y="356" font-family="Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EAF4FF" >ProstoMax</text>
+<text x="147" y="356" font-family="Arial, sans-serif" font-size="11.5" font-weight="400" fill="#9FB9D8" >воин</text>
+<text x="384" y="356" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#8FD3FF" text-anchor="end">ур. 5</text>
+<text x="36" y="384" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#9FB9D8" >🥈</text>
+<text x="62" y="384" font-family="Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EAF4FF" >NightOwl</text>
+<text x="138" y="384" font-family="Arial, sans-serif" font-size="11.5" font-weight="400" fill="#9FB9D8" >маг</text>
+<text x="384" y="384" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#8FD3FF" text-anchor="end">ур. 4</text>
+<text x="36" y="412" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#9FB9D8" >🥉</text>
+<text x="62" y="412" font-family="Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EAF4FF" >Мария</text>
+<text x="111" y="412" font-family="Arial, sans-serif" font-size="11.5" font-weight="400" fill="#9FB9D8" >жрец</text>
+<text x="384" y="412" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#8FD3FF" text-anchor="end">ур. 4</text>
+<rect x="20" y="464" width="380" height="176" rx="16" fill="('#0D1526', 0.82)" fill-opacity="0.82" stroke="#8FD3FF" stroke-opacity="0.4" stroke-width="1"/>
+<text x="36" y="490" font-family="Arial, sans-serif" font-size="16.5" font-weight="700" fill="#8FD3FF" >📜 Летопись</text>
+<rect x="34" y="504" width="3" height="20" fill="#FF6B81"/>
+<text x="46" y="520" font-family="Arial, sans-serif" font-size="12.5" font-weight="400" fill="#EAF4FF" >👺 Тролль-великан получил 240 урона!</text>
+<rect x="34" y="534" width="3" height="20" fill="#8FD3FF"/>
+<text x="46" y="550" font-family="Arial, sans-serif" font-size="12.5" font-weight="400" fill="#EAF4FF" >⬆ NightOwl достиг 4 уровня!</text>
+<rect x="34" y="550" width="3" height="20" fill="#9FB9D8"/>
+<text x="46" y="564" font-family="Arial, sans-serif" font-size="12.5" font-weight="400" fill="#9FB9D8" >🎲 Голосование через 3:12</text>
+</g>
+
+<g opacity="0.75">
+<text x="140.2" y="105.0" font-size="11.6" fill="#D6F1FF" opacity="0.29">❄</text>
+<text x="224.2" y="240.4" font-size="7.4" fill="#D6F1FF" opacity="0.53">❄</text>
+<text x="26.8" y="283.2" font-size="7.5" fill="#D6F1FF" opacity="0.3">❄</text>
+<text x="180.1" y="530.9" font-size="7.9" fill="#D6F1FF" opacity="0.37">❄</text>
+<text x="260.5" y="607.1" font-size="11.0" fill="#D6F1FF" opacity="0.47">❄</text>
+<text x="398.6" y="39.3" font-size="13.0" fill="#D6F1FF" opacity="0.41">❄</text>
+<text x="69.1" y="84.2" font-size="9.2" fill="#D6F1FF" opacity="0.7">❄</text>
+<text x="83.6" y="376.4" font-size="11.5" fill="#D6F1FF" opacity="0.45">❄</text>
+<text x="228.9" y="49.6" font-size="7.4" fill="#D6F1FF" opacity="0.36">❄</text>
+<text x="281.4" y="279.4" font-size="9.2" fill="#D6F1FF" opacity="0.57">❄</text>
+<text x="191.5" y="198.9" font-size="12.6" fill="#D6F1FF" opacity="0.63">❄</text>
+<text x="108.7" y="371.9" font-size="10.7" fill="#D6F1FF" opacity="0.73">❄</text>
+<text x="300.9" y="191.4" font-size="13.9" fill="#D6F1FF" opacity="0.31">❄</text>
+<text x="177.6" y="487.0" font-size="8.1" fill="#D6F1FF" opacity="0.52">❄</text>
+<text x="27.5" y="431.0" font-size="12.4" fill="#D6F1FF" opacity="0.57">❄</text>
+<text x="358.7" y="207.7" font-size="11.9" fill="#D6F1FF" opacity="0.58">❄</text>
+<text x="241.6" y="297.4" font-size="12.9" fill="#D6F1FF" opacity="0.77">❄</text>
+<text x="199.7" y="428.4" font-size="7.4" fill="#D6F1FF" opacity="0.64">❄</text>
+<text x="268.3" y="635.7" font-size="12.8" fill="#D6F1FF" opacity="0.41">❄</text>
+<text x="164.8" y="431.3" font-size="7.2" fill="#D6F1FF" opacity="0.5">❄</text>
+<text x="78.5" y="83.8" font-size="7.4" fill="#D6F1FF" opacity="0.67">❄</text>
+<text x="63.2" y="166.0" font-size="9.7" fill="#D6F1FF" opacity="0.73">❄</text>
+<text x="43.9" y="293.0" font-size="10.8" fill="#D6F1FF" opacity="0.74">❄</text>
+<text x="336.4" y="554.3" font-size="8.9" fill="#D6F1FF" opacity="0.48">❄</text>
+<text x="154.1" y="567.0" font-size="13.7" fill="#D6F1FF" opacity="0.33">❄</text>
+<text x="81.8" y="156.1" font-size="8.6" fill="#D6F1FF" opacity="0.52">❄</text>
+</g>
+</svg>
