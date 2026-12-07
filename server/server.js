@@ -307,6 +307,7 @@ function createServer(opts) {
 				if (u === '/overlay') return sendFile(res, public_('overlay.html'));
 				if (u === '/panel.css') return sendFile(res, public_('panel.css'));
 				if (u === '/panel.js') return sendFile(res, public_('panel.js'));
+				if (u === '/themes.css') return sendFile(res, repo('themes.css'));
 				if (u === '/overlay.css') return sendFile(res, public_('overlay.css'));
 				if (u === '/overlay.js') return sendFile(res, public_('overlay.js'));
 				if (u === '/fonts/fonts.css') return sendFile(res, repo('fonts/fonts.css'), true);

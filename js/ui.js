@@ -14,7 +14,15 @@
 	var UI_DEFAULTS = {
 		host: 'localhost', port: 4848, sendVia: 'ws', chatReplies: true, liveEvents: true,
 		side: 'right', compact: false, scale: 1, showFeed: true, showTop: true,
+		theme: 'classic',
 	};
+	var THEMES = [
+		['classic', 'Классика — золото'],
+		['pixel', 'Пиксель — 8-bit'],
+		['neon', 'Неон — cyberpunk'],
+		['parchment', 'Пергамент — светлая'],
+		['terminal', 'Терминал — Матрица'],
+	];
 	var FIELDS = [
 		['host', 'Адрес MiniChat', 'text'],
 		['port', 'Порт MiniChat (по умолчанию 4848)', 'number'],
@@ -35,6 +43,7 @@
 		['bossOnDonation', 'Донат, призывающий босса (0 — выкл.)', 'number'],
 		['startGold', 'Стартовое золото', 'number'],
 		['side', 'Панель', 'select', [['right', 'справа'], ['left', 'слева']]],
+		['theme', 'Тема оформления', 'select', THEMES],
 		['scale', 'Масштаб панели', 'number'],
 		['showFeed', 'Лента событий', 'bool'],
 		['showTop', 'Таблица лидеров', 'bool'],
@@ -66,6 +75,7 @@
 
 	var settings = loadSettings();
 	document.body.classList.add('side-' + (settings.side === 'left' ? 'left' : 'right'));
+	document.body.dataset.theme = THEMES.some(function (t) { return t[0] === settings.theme; }) ? settings.theme : 'classic';
 	var panelEl = document.getElementById('panel');
 	if (settings.scale && settings.scale !== 1) panelEl.style.transform = 'scale(' + settings.scale + ')';
 

@@ -15,6 +15,14 @@ function fmtSec(s) {
 
 // параметры
 var qs = new URLSearchParams(location.search);
+var THEMES = ['classic', 'pixel', 'neon', 'parchment', 'terminal'];
+var theme = qs.get('theme');
+if (!theme) {
+	try { theme = localStorage.getItem('chatrpg.overlayTheme'); } catch (e) { /* приватный режим */ }
+}
+if (!theme || THEMES.indexOf(theme) < 0) theme = 'classic';
+document.body.dataset.theme = theme;
+try { localStorage.setItem('chatrpg.overlayTheme', theme); } catch (e) { /* ладно */ }
 var scale = Math.min(3, Math.max(0.3, parseFloat(qs.get('scale')) || 1));
 var width = Math.min(900, Math.max(260, parseInt(qs.get('w'), 10) || 420));
 var stage = $('stage');

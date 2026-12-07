@@ -115,12 +115,17 @@ function say(app, name, text, service, roles) {
 		var r2 = await fetch(app.base + '/overlay');
 		var t2 = await r2.text();
 		assert.ok(/overlay\.js/.test(t2));
+		assert.ok(/themes\.css/.test(t2), 'оверлей подключает темы');
 		var r3 = await fetch(app.base + '/panel.css');
 		assert.ok(r3.ok);
 		var r4 = await fetch(app.base + '/classic');
 		assert.ok(r4.ok && /index/.test(await r4.text()));
 		var r5 = await fetch(app.base + '/fonts/fonts.css');
 		assert.ok(r5.ok);
+		var r6 = await fetch(app.base + '/themes.css');
+		var t6 = await r6.text();
+		assert.ok(r6.ok && /data-theme="pixel"/.test(t6) && /data-theme="neon"/.test(t6) &&
+			/data-theme="parchment"/.test(t6) && /data-theme="terminal"/.test(t6), 'в темах все 5 скинов');
 	});
 
 	await test('команда raid: босс появляется (случайный и по имени)', async function () {
