@@ -70,6 +70,7 @@ test('создание героя с классом и профиль', function
 	h.say('Max', '!я');
 	assert.ok(/ур\. 1/.test(h.last()), h.last());
 	assert.ok(h.last().indexOf('@Max') >= 0);
+	assert.ok(/⭐ ▰*▱/.test(h.last()) && /❤ ▰+/.test(h.last()), 'полоски XP и HP в !я: ' + h.last());
 });
 
 test('английские алиасы и «ё»', function () {
@@ -393,7 +394,7 @@ test('ритуал призыва: N уникальных зовут — бос�
 	h.say('Аня', '!зов');
 	assert.ok(/начал ритуал/.test(h.last()), 'старт объявлен: ' + h.last());
 	h.say('Боря', '!зов');
-	assert.ok(/ритуал призыва: 2\/3/i.test(h.last()), 'прогресс виден: ' + h.last());
+	assert.ok(/ритуал призыва: .*2\/3/i.test(h.last()), 'прогресс виден: ' + h.last());
 	h.say('Вика', '!зов');
 	assert.ok(h.lives.length > 0, 'Live-событие рейда создано');
 	assert.ok(h.game.view().boss, 'босс на арене');
