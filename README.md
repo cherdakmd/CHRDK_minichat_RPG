@@ -9,12 +9,19 @@ GoodGame… — всё, что подключено к [MiniChat](https://minich
 победа, событие) появляются как **Live-события** в любой теме чата
 (темы и галерея превью — в [minichat_THEMES](https://github.com/cherdakmd/minichat_THEMES)).
 
-![тесты](https://github.com/cherdakmd/CHRDK_minichat_RPG/actions/workflows/ci.yml/badge.svg)
-![релизы](https://img.shields.io/badge/релизы-Minichat--ChatRPG.zip-E5484D?style=for-the-badge)
-![лицензия](https://img.shields.io/badge/лицензия-MIT-F5A623?style=for-the-badge)
-![OBS](https://img.shields.io/badge/OBS-браузер--источник-302E31?style=for-the-badge)
-![MiniChat](https://img.shields.io/badge/MiniChat-API_4848-4F8CFF?style=for-the-badge)
-![демо](https://img.shields.io/badge/демо--режим-%3Fdemo%3D1-43AA8B?style=for-the-badge)
+[![версия](https://img.shields.io/github/v/release/cherdakmd/CHRDK_minichat_RPG?style=for-the-badge&label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F)](https://github.com/cherdakmd/CHRDK_minichat_RPG/releases/latest)
+[![тесты](https://github.com/cherdakmd/CHRDK_minichat_RPG/actions/workflows/ci.yml/badge.svg)](https://github.com/cherdakmd/CHRDK_minichat_RPG/actions/workflows/ci.yml)
+[![лицензия](https://img.shields.io/github/license/cherdakmd/CHRDK_minichat_RPG?style=for-the-badge&label=%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F)](LICENSE)
+![Node](https://img.shields.io/badge/Node.js-22%2B-43853D?style=for-the-badge&logo=node.js&logoColor=white)
+![темы](https://img.shields.io/badge/темы-5-E9C46A?style=for-the-badge)
+![OBS](https://img.shields.io/badge/OBS-%D0%BF%D0%B0%D0%BD%D0%B5%D0%BB%D1%8C_%2B_%D0%BE%D0%B2%D0%B5%D1%80%D0%BB%D0%B5%D0%B9-302E31?style=for-the-badge)
+
+**[📥 Скачать](https://github.com/cherdakmd/CHRDK_minichat_RPG/releases/latest)** ·
+**[🚀 Установка](#-установка)** ·
+**[🎨 Темы](#-темы-оформления)** ·
+**[📐 Размеры](#-размеры-источников-в-obs)** ·
+**[🎮 Команды](#-команды-зрителей)** ·
+**[⚙ Настройки](#-настройки)**
 
 **[💰 Донат — dalink.to/dedworkshop](https://dalink.to/dedworkshop)** ·
 **[🟣 Twitch — @dedworkshop](https://www.twitch.tv/dedworkshop)** ·
@@ -77,9 +84,21 @@ index.html?theme=pixel          # классическая панель
 http://localhost:8090/overlay?theme=neon   # оверлей сервера
 ```
 
+<div align="center">
+
+| Классика | Пиксель (8-bit) |
+|---|---|
+| <img src="docs/theme-classic.svg" width="340" alt="Тема «Классика»"> | <img src="docs/theme-pixel.svg" width="340" alt="Тема «Пиксель»"> |
+| **Неон** | **Пергамент** |
+| <img src="docs/theme-neon.svg" width="340" alt="Тема «Неон»"> | <img src="docs/theme-parchment.svg" width="340" alt="Тема «Пергамент»"> |
+| **Терминал** | |
+| <img src="docs/theme-terminal.svg" width="340" alt="Тема «Терминал»"> | |
+
+</div>
+
 | Тема | Вайб |
 |---|---|
-| `classic` | золото на тёмном фиолетовом — как на скриншотах |
+| `classic` | золото на тёмном фиолетовом — как на карточках выше |
 | `pixel` | 8-bit: шрифт Pixelify Sans, жёсткие рамки, плоские тени, полосатый HP-бар |
 | `neon` | cyberpunk: чёрное стекло, циан и магента, всё светится |
 | `parchment` | светлая: пергамент и чернила, для тёмных сцен-обоев |
@@ -265,3 +284,16 @@ MIT — см. [LICENSE](LICENSE). Шрифты Kurale, Inter и Pixelify Sans �
 
 > Проект вырос из репозитория [minichat_THEMES](https://github.com/cherdakmd/minichat_THEMES)
 > (папка `ChatRPG/`, PR #5); история коммитов сохранена.
+
+---
+
+<div align="center">
+
+⚔ **Chat RPG** · работает на [MiniChat API](https://github.com/MegaXa/MiniChatAPI) · сделано для стримов
+
+[💰 Донат](https://dalink.to/dedworkshop) ·
+[🟣 Twitch](https://www.twitch.tv/dedworkshop) ·
+[✈️ Telegram](https://t.me/cherdakmd) ·
+[🐛 Сообщить о баге](https://github.com/cherdakmd/CHRDK_minichat_RPG/issues)
+
+</div>
