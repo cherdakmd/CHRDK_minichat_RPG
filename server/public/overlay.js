@@ -59,6 +59,15 @@ function buffsHtml(buffs) {
 	}).join('');
 }
 
+function renderRitual(v) {
+	var r = v.ritual, el = $('ritual');
+	var show = !!(r && r.count > 0);
+	el.hidden = !show;
+	if (!show) return;
+	$('ritual-count').textContent = r.count + ' / ' + r.target;
+	$('ritual-bar').style.width = Math.round(Math.max(0, Math.min(1, r.pct)) * 100) + '%';
+}
+
 function topHtml(top) {
 	var medals = ['🥇', '🥈', '🥉', '4.', '5.'];
 	return top.map(function (h, i) {
@@ -84,6 +93,7 @@ function render(v) {
 	if (buffs.length) $('buffs').innerHTML = buffsHtml(buffs);
 	$('top').innerHTML = topHtml(v.top || []);
 	$('feed').innerHTML = feedHtml(v.feed);
+	renderRitual(v);
 
 	var strip = $('idle-strip');
 	if (v.paused) {

@@ -66,7 +66,14 @@ function renderBoss(view) {
 	var has = !!view.boss;
 	$('boss-frame').hidden = !has;
 	$('boss-empty').hidden = has;
-	if (!has) return;
+	if (!has) {
+		var r = view.ritual;
+		$('boss-empty').innerHTML = r && r.count > 0
+			? '🔥 <b>Ритуал призыва: ' + r.count + ' / ' + r.target + '</b> — зрители зовут босса командой !зов' +
+				'<div class="bar" style="margin-top:6px"><div class="bar-fill bar-vote-opt" style="width:' + Math.round(r.pct * 100) + '%"></div></div>'
+			: 'Рейда нет. Босс появится сам — или призывайте.';
+		return;
+	}
 	var b = view.boss;
 	$('boss-icon').textContent = b.icon || '👺';
 	$('boss-name').textContent = b.name;
@@ -125,7 +132,7 @@ function heroRow(h) {
 			(h.down ? '<span class="hero-stat" style="color:var(--red)">в нокауте</span>' : '') +
 		'</div>' +
 		'<div class="hero-line hero-gear">⚔ ' + esc(h.weapon) + ' · 🛡 ' + esc(h.armor) + ' · 🧪 ' + h.potions + ' · 💰 ' + h.gold +
-			' · убито ' + h.kills + ' · дуэлей ' + h.duelsWon + ' · урон по боссам ' + h.bossDamage + '</div>' +
+			' · 💎 ' + (h.coins || 0) + ' · убито ' + h.kills + ' · дуэлей ' + h.duelsWon + ' · урон по боссам ' + h.bossDamage + '</div>' +
 		'<div class="hero-actions">' +
 			'<span class="hero-stat">золото</span>' +
 			'<input class="mini-input" type="number" data-edit="gold" value="' + h.gold + '">' +
@@ -219,6 +226,12 @@ var GAME_FIELDS = [
 	['activeMinutes', 'Минут активности зрителя'],
 	['startGold', 'Стартовое золото героя'],
 	['allowLink', 'Привязка героя между платформами (!привязать)', 'bool'],
+	['donationCoins', '💎 за 1 единицу доната (0 — не начислять)'],
+	['coinShop', 'Донат-магазин (!донатмагазин)', 'bool'],
+	['viewerSummon', 'Ритуал призыва босса чатом (!зов)', 'bool'],
+	['summonTarget', 'Сколько нужно для ритуала призыва'],
+	['summonPersonalCd', 'Перезарядка !зов, сек'],
+	['summonReward', 'Награда участникам ритуала, золото'],
 ];
 var SERVER_FIELDS = [
 	['mcHost', 'Хост MiniChat'],

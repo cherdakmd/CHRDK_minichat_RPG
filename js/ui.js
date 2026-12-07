@@ -43,6 +43,12 @@
 		['bossOnDonation', 'Донат, призывающий босса (0 — выкл.)', 'number'],
 		['startGold', 'Стартовое золото', 'number'],
 		['allowLink', 'Привязка героя между платформами (!привязать)', 'bool'],
+		['donationCoins', '💎 за 1 единицу доната (0 — выкл.)', 'number'],
+		['coinShop', 'Донат-магазин (!донатмагазин)', 'bool'],
+		['viewerSummon', 'Ритуал призыва чатом (!зов)', 'bool'],
+		['summonTarget', 'Сколько нужно для ритуала', 'number'],
+		['summonPersonalCd', 'Перезарядка !зов, сек', 'number'],
+		['summonReward', 'Награда за ритуал, золото', 'number'],
 		['side', 'Панель', 'select', [['right', 'справа'], ['left', 'слева']]],
 		['theme', 'Тема оформления', 'select', THEMES],
 		['scale', 'Масштаб панели', 'number'],
@@ -222,6 +228,7 @@
 
 		if (!v.boss && !v.vote) {
 			var rows = [];
+			if (v.ritual && v.ritual.count > 0) rows.push('<div class="row"><span>🔥 Ритуал призыва</span><b>' + v.ritual.count + ' / ' + v.ritual.target + ' · !зов</b></div>');
 			if (v.nextBossIn !== null) rows.push('<div class="row"><span>🐉 Следующий рейд</span><b>' + (v.active ? fmt(v.nextBossIn) : 'ждём зрителей') + '</b></div>');
 			if (v.nextEventIn !== null) rows.push('<div class="row"><span>📜 Следующее событие</span><b>' + (v.active ? fmt(v.nextEventIn) : 'ждём зрителей') + '</b></div>');
 			h.push('<div class="card idle">' + rows.join('') +

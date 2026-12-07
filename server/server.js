@@ -164,7 +164,7 @@ function createServer(opts) {
 				clsIcon: c.icon || '', clsName: c.name || h.cls,
 				level: h.level, xp: h.xp, xpNeed: game._internal.xpNeed(h),
 				hp: Math.max(0, h.hp), maxHp: game._internal.maxHp(h),
-				gold: h.gold, potions: h.potions,
+				gold: h.gold, potions: h.potions, coins: h.coins || 0,
 				weapon: wp[h.weapon] || '', armor: ar[h.armor] || '',
 				kills: h.kills, duelsWon: h.duelsWon, bossDamage: h.bossDamage || 0,
 				down: h.hp <= 0, lastSeen: h.lastSeen,

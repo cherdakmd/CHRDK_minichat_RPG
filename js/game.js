@@ -43,6 +43,13 @@
 		allowLink: true,          // связывать героя с другими платформами (!привязать)
 		linkCooldown: 60,         // сек между генерациями кода привязки
 		linkCodeTtl: 300,         // сек жизни кода привязки
+		donationCoins: 1,         // 💎 кристаллов за 1 единицу доната (0 — не начислять)
+		coinShop: true,           // донат-магазин: !донатмагазин / !дкупить N
+		viewerSummon: true,       // ритуал призыва босса силами чата (!зов)
+		summonTarget: 12,         // сколько уникальных зрителей нужно для ритуала
+		summonPersonalCd: 120,    // сек между взносами !зов одного героя
+		summonStaleMin: 30,       // мин без взносов — ритуал остывает и сбрасывается
+		summonReward: 50,         // золото каждому участнику удачного ритуала
 		admins: '',               // доп. админы через запятую (владелец и модеры — всегда)
 	};
 
@@ -102,6 +109,9 @@
 		event: ['событие', 'event'],
 		link: ['привязать', 'link', 'связать'],
 		unlink: ['отвязать', 'unlink', 'разъединить'],
+		summon: ['зов', 'summon', 'зовём', 'ритуал'],
+		dshop: ['донатмагазин', 'дмагазин', 'dshop', 'донат-магазин'],
+		dbuy: ['дкупить', 'dbuy', 'купитьдонат'],
 	};
 	var CMD = dict();
 	Object.keys(ALIASES).forEach(function (k) {
@@ -133,6 +143,8 @@
 			duels: dict(),         // ключ вызванного -> { from, stake, expires }
 			links: dict(),         // аккаунт 'Service:userId' -> ключ героя другой платформы
 			linkCodes: dict(),     // код привязки -> { key, raw, expires } (не сохраняется)
+			ritual: { count: 0, who: [], lastAt: 0 },  // ритуал призыва босса чатом
+			pendingCoins: dict(),  // 💎 донатов от неизвестных героев: norm(ник) -> сумма
 			feed: [],
 			lastEvents: [],
 			paused: false,
@@ -243,8 +255,8 @@
 			var h = {
 				key: keyOf(ctx), name: ctx.name, service: ctx.service, cls: clsId,
 				level: 1, xp: 0, hp: 0, gold: cfg.startGold, potions: 1, weapon: 0, armor: 0,
-				kills: 0, quests: 0, duelsWon: 0, bossDamage: 0, bossKills: 0,
-				created: now(), lastSeen: now(), downUntil: 0, cd: {}, cdw: {},
+				kills: 0, quests: 0, duelsWon: 0, bossDamage: 0, bossKills: 0, coins: 0,
+				created: now(), lastSeen: now(), downUntil: 0, cd: {}, cdw: {}, xpBuffUntil: 0, xpBuffMul: 1,
 			};
 			h.hp = maxHp(h);
 			S.heroes[h.key] = h;
@@ -264,10 +276,34 @@
 		// герой есть — вернуть; нет — создать (воин по умолчанию) и вернуть пометку
 		function ensureHero(ctx) {
 			var h = heroOf(ctx);
-			if (h) return { hero: h, note: '' };
+			if (h) return { hero: claimPending(ctx, h), note: '' };
 			h = newHero(ctx, 'warrior');
 			log('hero', '🆕 ' + h.name + ' вступает в игру (' + cls(h).name + ')');
-			return { hero: h, note: ' (создан герой: ' + cls(h).icon + ' ' + cls(h).name + '; сменить — !класс маг/лучник/жрец)' };
+			return { hero: claimPending(ctx, h), note: ' (создан герой: ' + cls(h).icon + ' ' + cls(h).name + '; сменить — !класс маг/лучник/жрец)' };
+		}
+
+		/* ---------------- донат-кристаллы 💎 */
+		function creditCoins(hero, name, amount) {
+			var coins = Math.round(amount * cfg.donationCoins);
+			if (!(coins > 0)) return 0;
+			if (hero) {
+				hero.coins = (hero.coins || 0) + coins;
+				changed();
+			} else {
+				// донат от ника без героя — ждём его в чате
+				S.pendingCoins[norm(name)] = (S.pendingCoins[norm(name)] || 0) + coins;
+				changed();
+			}
+			return coins;
+		}
+		function claimPending(ctx, h) {
+			var n = norm(ctx.name), p = S.pendingCoins[n];
+			if (p > 0 && h) {
+				delete S.pendingCoins[n];
+				h.coins = (h.coins || 0) + p;
+				changed();
+			}
+			return h;
 		}
 		function findHeroByName(name, preferService) {
 			var n = norm(String(name || '').replace(/^@/, '')), best = null;
@@ -295,7 +331,10 @@
 			}
 		}
 		function addXp(h, amount) {
-			amount = Math.round(amount * (amount > 0 ? buffMul('xpMul') : 1));
+			var mul = amount > 0 ? buffMul('xpMul') : 1;
+			// личный бафф из донат-магазина («Мудрость наставника»)
+			if (amount > 0 && h.xpBuffUntil > now()) mul *= h.xpBuffMul || 1;
+			amount = Math.round(amount * mul);
 			h.xp = Math.max(0, h.xp + amount);
 			var ups = 0;
 			while (h.xp >= xpNeed(h.level)) {
@@ -356,7 +395,9 @@
 			if (h.key) startCd(h, 'help');
 			reply(ctx, 'Chat RPG: !герой [воин/маг/лучник/жрец] · !поход · !я · !отдых · !зелье · !магазин · ' +
 				'!купить · !дуэль ник [ставка] · !топ · в рейде: !удар, !навык · в событиях: !1 !2 !3' +
-				(cfg.allowLink ? ' · играешь на нескольких платформах: !привязать' : ''));
+				(cfg.viewerSummon ? ' · зови босса: !зов' : '') +
+				(cfg.coinShop ? ' · донаты: !донатмагазин' : '') +
+				(cfg.allowLink ? ' · один герой везде: !привязать' : ''));
 		};
 
 		H.hero = function (ctx, args) {
@@ -446,6 +487,134 @@
 				'Здесь можно создать своего: ' + ('!герой'));
 		};
 
+		/* ---------------- ритуал призыва босса чатом */
+		function ritualJoin(ctx, h) {
+			if (!cfg.viewerSummon) return reply(ctx, 'ритуал призыва выключен стримером');
+			if (S.boss) return reply(ctx, 'босс уже здесь — бей !удар!');
+			if (S.vote) return reply(ctx, 'сначала голосование — !1 !2 !3, потом зовите босса');
+			if (cdLeft(h, 'summon', cfg.summonPersonalCd) > 0) {
+				if (warnOnce(h, 'summon')) reply(ctx, 'ты уже ворожил — следующий взнос через ' + fmtSec(cdLeft(h, 'summon', cfg.summonPersonalCd)));
+				return;
+			}
+			var t = now();
+			if (S.ritual.count > 0 && t - S.ritual.lastAt > cfg.summonStaleMin * 60000) {
+				S.ritual.count = 0;
+				S.ritual.who = [];
+				log('buff', '🔥 Ритуал остыл и сброшен');
+			}
+			startCd(h, 'summon');
+			if (S.ritual.who.indexOf(h.key) >= 0) {
+				reply(ctx, 'ты уже в ритуале (' + S.ritual.count + '/' + cfg.summonTarget + ') — зови остальных!');
+				return;
+			}
+			S.ritual.who.push(h.key);
+			S.ritual.count = S.ritual.who.length;
+			S.ritual.lastAt = t;
+			changed();
+			if (S.ritual.count >= cfg.summonTarget) {
+				var names = S.ritual.who.slice(0, 5).map(function (k) { return (S.heroes[k] || {}).name || '?'; }).join(', ');
+				var extra = S.ritual.count > 5 ? ' и ещё ' + (S.ritual.count - 5) : '';
+				var reward = cfg.summonReward;
+				S.ritual.who.forEach(function (k) { var p = S.heroes[k]; if (p) p.gold += reward; });
+				S.ritual = { count: 0, who: [], lastAt: 0 };
+				changed();
+				log('boss', '🔥 Босса призвали ритуалом чата');
+				broadcast('🔥 РИТУАЛ ЗАВЕРШЁН! Босса позвали: ' + names + extra + ' — каждому участнику +' + reward + ' 💰');
+				spawnBoss(null, 'ритуал чата');
+				return;
+			}
+			reply(ctx, 'ритуал призыва: ' + S.ritual.count + '/' + cfg.summonTarget + ' — зови чат: !зов');
+		}
+		H.summon = function (ctx) {
+			var e = ensureHero(ctx), h = e.hero;
+			ritualJoin(ctx, h);
+		};
+
+		/* ---------------- донат-магазин (!донатмагазин / !дкупить N [класс]) */
+		H.dshop = function (ctx) {
+			if (!cfg.coinShop) return reply(ctx, 'донат-магазин выключен стримером');
+			var h = heroOf(ctx);
+			var menu = C.coinShop.map(function (it, i) { return (i + 1) + it.icon + it.price; }).join(' ');
+			reply(ctx, '💎 Донат-магазин (кристаллы начисляются за донаты' +
+				(cfg.donationCoins > 0 ? ', 1 единица = ' + cfg.donationCoins + ' 💎' : '') + '): ' + menu +
+				'. Покупка: !дкупить N' + (h ? ' · у тебя ' + (h.coins || 0) + ' 💎' : ''));
+		};
+
+		H.dbuy = function (ctx, args) {
+			if (!cfg.coinShop) return reply(ctx, 'донат-магазин выключен стримером');
+			var e = ensureHero(ctx), h = e.hero;
+			var n = Number(args[0]);
+			var it = C.coinShop[n - 1];
+			if (!it) return H.dshop(ctx);
+			if ((h.coins || 0) < it.price) {
+				return reply(ctx, it.icon + ' «' + it.name + '» стоит ' + it.price + ' 💎, у тебя ' + (h.coins || 0) +
+					' 💎. Кристаллы начисляются за донаты автоматически.');
+			}
+			if (it.id === 'boss' && (S.boss || S.vote)) {
+				return reply(ctx, 'босса звать некуда — сейчас ' + (S.boss ? 'уже идёт рейд' : 'голосование') + '. Попробуй позже');
+			}
+			h.coins -= it.price;
+			var done;
+			switch (it.id) {
+				case 'heal':
+					h.hp = maxHp(h);
+					h.downUntil = 0;
+					done = hpStr(h);
+					break;
+				case 'potion':
+					h.potions += 1;
+					done = 'в сумке зелий: ' + h.potions;
+					break;
+				case 'gold':
+					h.gold += 300;
+					done = '💰 ' + h.gold;
+					break;
+				case 'class': {
+					var want = CLASS_BY_ALIAS[norm(args[1])];
+					if (!want) {
+						h.coins += it.price; // возврат — не потратили
+						return reply(ctx, 'укажи класс: !дкупить 4 маг/лучник/жрец (воин — ' + C.classes.warrior.icon + ')');
+					}
+					h.cls = want;
+					h.hp = Math.min(maxHp(h), Math.max(h.hp, 1));
+					done = 'теперь ты ' + cls(h).icon + ' ' + cls(h).name;
+					break;
+				}
+				case 'xpboost':
+					h.xpBuffUntil = now() + 30 * 60000;
+					h.xpBuffMul = 1.5;
+					done = '+50% опыта на 30 минут';
+					break;
+				case 'gear': {
+					var weaponFirst = rnd() < 0.5 || h.armor >= C.armors.length - 1;
+					if (weaponFirst && h.weapon < C.weapons.length - 1) h.weapon++;
+					else if (h.armor < C.armors.length - 1) h.armor++;
+					else if (h.weapon < C.weapons.length - 1) h.weapon++;
+					else {
+						h.coins += it.price; // всё уже легендарное
+						return reply(ctx, 'снаряжение уже максимального уровня, ' + it.icon + ' возвращены в счёт (' + h.coins + ' 💎)');
+					}
+					h.hp = Math.min(maxHp(h), Math.max(h.hp, 1));
+					done = '⚔ ' + C.weapons[h.weapon] + ' · 🛡 ' + C.armors[h.armor];
+					break;
+				}
+				case 'level':
+					h.level += 1;
+					h.hp = maxHp(h);
+					h.downUntil = 0;
+					log('level', '🎖 ' + h.name + ' купил ' + h.level + '-й уровень!');
+					done = 'ур. ' + h.level;
+					break;
+				case 'boss':
+					log('boss', '🐉 ' + h.name + ' призвал босса за донат-кристаллы');
+					broadcast('🐉 ' + h.name + ' призвал рейд-босса силой донат-кристаллов!');
+					spawnBoss(null, 'призван ' + h.name + ' (донат-магазин)');
+					break;
+			}
+			changed();
+			reply(ctx, '🛒 ' + it.icon + ' «' + it.name + '» куплено: ' + (done || 'готово') + ' · осталось ' + h.coins + ' 💎');
+		};
+
 		H.cls = function (ctx, args) {
 			var want = CLASS_BY_ALIAS[norm(args[0])];
 			var e = ensureHero(ctx), h = e.hero;
@@ -478,7 +647,7 @@
 		H.me = function (ctx) {
 			var e = ensureHero(ctx), h = e.hero, c = cls(h);
 			var s = c.icon + ' ' + c.name + ', ур. ' + h.level + ' (XP ' + h.xp + '/' + xpNeed(h.level) + ') · ' +
-				hpStr(h) + ' · ⚔ ' + atk(h) + ' 🛡 ' + def(h) + ' · 💰 ' + h.gold + ' · 🧪 ' + h.potions + ' · ' +
+				hpStr(h) + ' · ⚔ ' + atk(h) + ' 🛡 ' + def(h) + ' · 💰 ' + h.gold + ' · 🧪 ' + h.potions + ' · 💎 ' + (h.coins || 0) + ' · ' +
 				C.weapons[h.weapon] + ' / ' + C.armors[h.armor];
 			if (isDown(h)) s += ' · 💤 без сознания (' + fmtSec((h.downUntil - now()) / 1000) + ')';
 			reply(ctx, s + e.note);
@@ -1132,11 +1301,13 @@
 			if (!(amount > 0)) return;
 			var name = String(d.name || 'Аноним');
 			var hero = findHeroByName(name);
+			var coins = creditCoins(hero, name, amount);
 			if (S.boss) {
 				var dmg = Math.round(amount * cfg.donationDamage * buffMul('dmgMul'));
 				if (dmg <= 0) return;
 				var b = S.boss;
-				broadcast('💸 Донат-удар от ' + name + ': −' + dmg + ' ❤ боссу «' + b.name + '»!');
+				broadcast('💸 Донат-удар от ' + name + ': −' + dmg + ' ❤ боссу «' + b.name + '»!' +
+					(coins ? ' +' + coins + ' 💎' : ''));
 				log('boss', '💸 ' + name + ': ' + dmg + ' урона донатом');
 				bossDamage(hero ? hero.key : 'donor:' + norm(name), hero ? hero.name : name, dmg, 'донат');
 				return;
@@ -1147,7 +1318,9 @@
 			}
 			var buff = addBuff({ name: 'Щедрость мецената', goldMul: 1.25, minutes: cfg.donationBuffMinutes });
 			if (hero) addXp(hero, Math.min(100, Math.round(amount / 5)));
-			broadcast('💸 Спасибо, ' + name + '! «' + buff.name + '»: ' + buffDesc(buff) + ' всем на ' + cfg.donationBuffMinutes + ' мин.');
+			broadcast('💸 Спасибо, ' + name + '! «' + buff.name + '»: ' + buffDesc(buff) +
+				' всем на ' + cfg.donationBuffMinutes + ' мин.' +
+				(coins ? ' На счёт героя: +' + coins + ' 💎 (потратить: !донатмагазин)' : ''));
 			log('buff', '💸 ' + name + ': «Щедрость мецената»');
 		}
 
@@ -1161,6 +1334,11 @@
 			if (S.buffs.length !== before) changed();
 			// коды привязки живут недолго
 			for (var ck in S.linkCodes) if (S.linkCodes[ck].expires <= t) delete S.linkCodes[ck];
+			// остывший ритуал призыва сбрасывается сам
+			if (S.ritual.count > 0 && t - S.ritual.lastAt > cfg.summonStaleMin * 60000) {
+				S.ritual = { count: 0, who: [], lastAt: 0 };
+				changed();
+			}
 
 			if (!S.paused) {
 				var b = S.boss;
@@ -1207,6 +1385,8 @@
 			return JSON.stringify({
 				v: SAVE_VERSION, savedAt: now(), heroes: heroes, stats: S.stats,
 				buffs: S.buffs, lastEvents: S.lastEvents, links: S.links,
+				ritual: { count: S.ritual.count, who: S.ritual.who.slice(), lastAt: S.ritual.lastAt },
+				pendingCoins: S.pendingCoins,
 			});
 		}
 
@@ -1237,6 +1417,14 @@
 					if (typeof o.links[k] === 'string' && o.links[k]) S.links[k] = o.links[k];
 				});
 				S.linkCodes = dict();
+				S.ritual = o.ritual && typeof o.ritual === 'object' && Array.isArray(o.ritual.who)
+					? { count: Math.max(0, Number(o.ritual.count) || 0), who: o.ritual.who.slice(), lastAt: Number(o.ritual.lastAt) || 0 }
+					: { count: 0, who: [], lastAt: 0 };
+				S.pendingCoins = dict();
+				Object.keys(o.pendingCoins || {}).forEach(function (k) {
+					var v = Number(o.pendingCoins[k]);
+					if (v > 0) S.pendingCoins[k] = Math.round(v);
+				});
 				return true;
 			} catch (e) {
 				return false;
@@ -1278,6 +1466,11 @@
 					return { name: h.name, icon: cls(h).icon, cls: cls(h).name, level: h.level, gold: h.gold, down: h.hp <= 0 };
 				}),
 				feed: S.feed.slice(0, 8),
+				ritual: cfg.viewerSummon && !b && !v && cfg.summonTarget > 0 ? {
+					count: S.ritual.count,
+					target: cfg.summonTarget,
+					pct: cfg.summonTarget ? S.ritual.count / cfg.summonTarget : 0,
+				} : null,
 				nextBossIn: cfg.bossInterval > 0 && !b ? Math.max(0, (S.nextBossAt - t) / 1000) : null,
 				nextEventIn: cfg.eventInterval > 0 && !v ? Math.max(0, (S.nextEventAt - t) / 1000) : null,
 			};
@@ -1304,6 +1497,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.3.0',
+		version: '1.4.0',
 	};
 }));

@@ -57,6 +57,11 @@ html, body {
 .vote-opt .bar { height: 10px; margin-top: 3px; }
 .vote-total { font-size: 12.5px; margin-top: 8px; }
 
+/* ритуал призыва */
+.ritual-head { font: 18px var(--font-title); color: var(--gold); display: flex; justify-content: space-between; }
+.ritual-note { font-size: 12px; margin-top: 6px; }
+.bar-ritual { background: linear-gradient(180deg, #FFB74D, #E85D04); box-shadow: 0 0 14px rgba(232, 93, 4, 0.6); }
+
 /* баффы */
 .buffs { display: flex; gap: 6px; flex-wrap: wrap; }
 .buff { font-size: 12px; color: #1E1710; background: linear-gradient(180deg, #F3DFA6, var(--gold));
