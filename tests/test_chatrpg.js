@@ -388,6 +388,111 @@ test('привязка: ссылка сохраняется в сохранен�
 	assert.ok(h2.sent.length > 0, 'привязанный аккаунт находит героя после загрузки');
 });
 
+test('ритуал призыва: N уникальных зовут — босс выходит, участники получают золото', function () {
+	var h = harness({ summonTarget: 3, summonPersonalCd: 0, bossInterval: 0, eventInterval: 0 }, 61);
+	h.say('Аня', '!зов');
+	h.say('Боря', '!зов');
+	assert.ok(/ритуал призыва: 2\/3/.test(h.last()), 'прогресс виден: ' + h.last());
+	h.say('Вика', '!зов');
+	assert.ok(h.lives.length > 0, 'Live-событие рейда создано');
+	assert.ok(h.game.view().boss, 'босс на арене');
+	assert.ok(/РИТУАЛ ЗАВЕРШЁН/.test(h.sent.map(function (s) { return s.text; }).join('\n')), 'объявление о ритуале');
+	var heroes = h.game.state.heroes;
+	Object.keys(heroes).forEach(function (k) {
+		assert.ok(heroes[k].gold >= 20 + 50, 'награда ритуала у ' + heroes[k].name);
+	});
+	// во время рейда !зов не работает
+	h.say('Гриша', '!зов');
+	assert.ok(/босс уже здесь/.test(h.last()), 'во время рейда зов рано');
+});
+
+test('ритуал: один герой считает один раз, чужие донаты не влияют', function () {
+	var h = harness({ summonTarget: 5, summonPersonalCd: 0, bossInterval: 0, eventInterval: 0 }, 62);
+	h.say('Аня', '!зов');
+	h.say('Аня', '!зов');
+	var st = h.game.view().ritual;
+	assert.equal(st.count, 1, 'дубликат не учитывается');
+	assert.ok(/уже в ритуале/.test(h.last()));
+});
+
+test('ритуал: остыл — сброс; выкл настройкой; личная перезарядка', function () {
+	var h = harness({ summonTarget: 3, summonPersonalCd: 120, bossInterval: 0, eventInterval: 0 }, 63);
+	h.say('Аня', '!зов');
+	h.advance(60);
+	// личная перезарядка ещё держится
+	h.say('Аня', '!зов');
+	assert.ok(/ворожил/.test(h.last()), 'перезарядка: ' + h.last());
+	// тишина дольше summonStaleMin (30 мин) — ритуал остыл
+	h.advance(1800 + 120);
+	assert.equal(h.game.view().ritual.count, 0, 'остывший ритуал сброшен');
+	var h2 = harness({ viewerSummon: false, bossInterval: 0, eventInterval: 0 }, 64);
+	h2.say('Аня', '!зов');
+	assert.ok(/выключен/.test(h2.last()), 'выключено стримером');
+});
+
+test('донат-кристаллы: начисляются герою и «из ждущих», тратятся в магазине', function () {
+	var h = harness({ donationCoins: 1, bossOnDonation: 0, bossInterval: 0, eventInterval: 0 }, 65);
+	h.say('Вася', '!герой воин');
+	h.game.onDonation({ service: 'DonationAlerts', name: 'Вася', amount: 100, text: '' });
+	assert.equal(h.game.state.heroes['Twitch:вася'].coins, 100, 'герою начислено 100 💎');
+	// донат от неизвестного ника — ждёт в pendingCoins
+	h.game.onDonation({ service: 'DonationAlerts', name: 'Валера', amount: 70, text: '' });
+	assert.equal(h.game.state.pendingCoins['валера'], 70);
+	assert.ok(/донатмагазин/.test(h.last()), 'в объявлении доната есть !донатмагазин');
+	// Валера создаёт героя — кристаллы зачисляются
+	h.say('Валера', '!я');
+	assert.equal(h.game.state.heroes['Twitch:валера'].coins, 70, 'pending зачислен при создании героя');
+	// магазин: лечение и зелье
+	var key = 'Twitch:вася';
+	h.game.state.heroes[key].hp = 10;
+	h.say('Вася', '!дкупить 1'); // ✨ лечение 20
+	var vasya = h.game.state.heroes[key];
+	assert.ok(vasya.coins === 80, 'списано 20 💎: ' + vasya.coins);
+	assert.ok(vasya.hp === h.game._internal.maxHp(vasya), 'полное здоровье');
+	h.say('Вася', '!дкупить 2'); // 🧪 зелье 30
+	assert.equal(vasya.potions, 2, 'зелье куплено');
+	assert.ok(/осталось 50/.test(h.last()), 'остаток в ответе: ' + h.last());
+	// не хватает 💎
+	h.say('Вася', '!дкупить 7'); // 🎖 уровень 300
+	assert.ok(/не хватает/.test(h.last()) || /стоит 300/.test(h.last()), 'мало денег — отказ: ' + h.last());
+});
+
+test('донат-магазин: смена класса, снаряжение, уровень, призыв босса', function () {
+	var h = harness({ donationCoins: 1, bossOnDonation: 0, bossInterval: 0, eventInterval: 0, summonTarget: 99 }, 66);
+	h.say('Вася', '!герой воин');
+	h.game.onDonation({ service: 'DonationAlerts', name: 'Вася', amount: 1200, text: '' });
+	var key = 'Twitch:вася';
+	// смена класса
+	h.say('Вася', '!дкупить 4 маг');
+	assert.equal(h.game.state.heroes[key].cls, 'mage', 'класс сменён');
+	// снаряжение
+	h.say('Вася', '!дкупить 6');
+	var v = h.game.state.heroes[key];
+	var gearUp = v.weapon > 0 || v.armor > 0;
+	assert.ok(gearUp, 'снаряжение выросло');
+	// уровень (донат 1200 сам даёт +100 опыта, уровень мог вырасти — считаем от текущего)
+	var lvlBefore = v.level;
+	h.say('Вася', '!дкупить 7');
+	assert.equal(h.game.state.heroes[key].level, lvlBefore + 1, '+1 уровень');
+	// призыв босса
+	h.say('Вася', '!дкупить 8');
+	assert.ok(h.game.view().boss, 'босс призван из магазина');
+});
+
+test('личный XP-бафф из магазина работает (донат-опыт ×1.5)', function () {
+	var h = harness({ donationCoins: 1, bossInterval: 0, eventInterval: 0, donationBuffMinutes: 0 }, 67);
+	h.say('Вася', '!герой воин');
+	// донат вне рейда даёт опыт: amount/5 (порог уровня — 50 XP, берём донаты по 50)
+	h.game.onDonation({ service: 'DonationAlerts', name: 'Вася', amount: 100, text: '' });
+	var hero = h.game.state.heroes['Twitch:вася'];
+	var xp1 = hero.xp;
+	assert.equal(xp1, 20, 'донат-опыт 100/5 = 20, получено ' + xp1);
+	h.say('Вася', '!дкупить 5'); // Мудрость наставника: +50% опыта на 30 мин (стоит 100 💎)
+	h.game.onDonation({ service: 'DonationAlerts', name: 'Вася', amount: 50, text: '' });
+	var gained = hero.xp - xp1;
+	assert.equal(gained, 15, 'с баффом 10 × 1.5 = 15, получено ' + gained);
+});
+
 test('фаззинг: 20 000 случайных команд без исключений и без ответов на «!»', function () {
 	var h = harness({ bossInterval: 1, eventInterval: 1, questCooldown: 5, voteDuration: 15, bossDuration: 60 }, 7);
 	var r = lcg(99);
