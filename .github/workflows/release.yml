@@ -1,0 +1,42 @@
+name: Chat RPG release
+
+# Сборка и публикация игры. Запуск: git tag v1.0.0 && git push origin v1.0.0
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Сборка Chat RPG
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Тесты движка и сервера
+        run: |
+          node tests/test_chatrpg.js
+          node tests/test_server.js
+
+      - name: Архив
+        run: |
+          mkdir -p dist
+          # bat-файлу обязателен CRLF: git в репозитории хранит LF
+          sed -i 's/\r*$/\r/' start.bat
+          zip -r -9 dist/Minichat-ChatRPG.zip index.html style.css js fonts server start.bat start.sh serve.py README.md NOTES.md LICENSE docs
+          cd dist && sha256sum Minichat-ChatRPG.zip > SHA256SUMS.txt
+
+      - name: Публикация релиза
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Chat RPG ${{ github.ref_name }}
+          body_path: .github/release-notes.md
+          files: |
+            dist/Minichat-ChatRPG.zip
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true

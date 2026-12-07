@@ -1,0 +1,205 @@
+/*
+ * Chat RPG — мост к MiniChat.
+ *
+ * Подключается к локальному API MiniChat (ws://localhost:4848/Chat),
+ * принимает сообщения и донаты, отправляет ответы обратно в чат той
+ * платформы, откуда пришла команда, и создаёт Live-события.
+ * Формат API: https://github.com/MegaXa/MiniChatAPI
+ */
+(function (root, factory) {
+	if (typeof module === 'object' && module.exports)
+		module.exports = factory();
+	else
+		root.ChatRPGBridge = factory();
+}(typeof self !== 'undefined' ? self : this, function () {
+	'use strict';
+
+	// сервисы, в чат которых писать нельзя/бессмысленно (донатные площадки и т.п.)
+	var NO_CHAT = ['minichat', 'unknown', 'donationalerts', 'donatepay', 'qiwidonate', 'donatty', 'donatestream',
+		'oda', 'streamengine', 'boosty', 'streamer.bot'];
+	var DONATION_TYPES = ['donation', 'support'];
+
+	function lower(s) {
+		return String(s || '').toLowerCase();
+	}
+
+	// текст сообщения из MessageKit (Text/Mention/URL), смайлики пропускаются
+	function messageText(d) {
+		if (Array.isArray(d.MessageKit) && d.MessageKit.length) {
+			return d.MessageKit.map(function (p) {
+				var t = lower(p && p.Type);
+				if (t === 'text' || t === 'mention' || t === 'url' || t === 'unknown')
+					return (p.Data && p.Data.Text) || p.Text || '';
+				return ' ';
+			}).join('').replace(/\s+/g, ' ').trim();
+		}
+		return String(d.Message || d.Text || '').trim();
+	}
+
+	// ищем сумму доната в известных местах (структура зависит от площадки)
+	function findAmount(o, depth) {
+		if (!o || typeof o !== 'object' || depth > 3) return NaN;
+		var keys = ['Amount', 'amount', 'AmountConverted', 'Sum', 'sum'];
+		for (var i = 0; i < keys.length; i++) {
+			var v = o[keys[i]];
+			if (typeof v === 'number' && v > 0) return v;
+			if (typeof v === 'string' && parseFloat(v) > 0) return parseFloat(v.replace(',', '.'));
+		}
+		for (var k in o) {
+			if (o[k] && typeof o[k] === 'object') {
+				var r = findAmount(o[k], depth + 1);
+				if (r > 0) return r;
+			}
+		}
+		return NaN;
+	}
+
+	function MinichatBridge(opts) {
+		var self = this;
+		this.opts = opts;
+		this.host = opts.host || 'localhost';
+		this.port = opts.port || 4848;
+		this.url = 'ws://' + this.host + ':' + this.port + '/Chat';
+		this.api = 'http://' + this.host + ':' + this.port + '/api';
+		this.sendInterval = opts.sendInterval || 1500;
+		this.maxLen = opts.maxLen || 450;
+		this.status = 'connecting';
+		this.services = Object.create(null); // сервис -> время последнего сообщения
+		this.queues = Object.create(null);
+		this.ws = null;
+		this.retry = 1000;
+		this.stopped = false;
+		this.connect();
+		this.timer = setInterval(function () { self.flush(); }, this.sendInterval);
+	}
+
+	MinichatBridge.prototype.setStatus = function (s, info) {
+		this.status = s;
+		if (this.opts.onStatus) this.opts.onStatus(s, info);
+	};
+
+	MinichatBridge.prototype.connect = function () {
+		var self = this;
+		if (this.stopped) return;
+		this.setStatus('connecting', this.url);
+		var ws;
+		try {
+			ws = new WebSocket(this.url);
+		} catch (e) {
+			return this.reconnect();
+		}
+		this.ws = ws;
+		ws.onopen = function () {
+			self.retry = 1000;
+			self.setStatus('online', self.url);
+		};
+		ws.onclose = function () {
+			if (self.ws === ws) self.reconnect();
+		};
+		ws.onerror = function () { /* onclose сделает переподключение */ };
+		ws.onmessage = function (ev) {
+			var msg;
+			try {
+				msg = JSON.parse(ev.data);
+			} catch (e) {
+				return;
+			}
+			self.handle(msg);
+		};
+	};
+
+	MinichatBridge.prototype.reconnect = function () {
+		var self = this;
+		this.setStatus('offline', this.url);
+		if (this.stopped) return;
+		setTimeout(function () { self.connect(); }, this.retry);
+		this.retry = Math.min(this.retry * 2, 15000);
+	};
+
+	MinichatBridge.prototype.handle = function (msg) {
+		if (!msg || !msg.Data) return;
+		var type = lower(msg.Type), d = msg.Data;
+		if (type === 'message') {
+			var service = d.Service || 'Unknown';
+			if (NO_CHAT.indexOf(lower(service)) < 0) this.services[service] = Date.now();
+			var text = messageText(d);
+			if (!text) return;
+			this.opts.onMessage && this.opts.onMessage({
+				service: service,
+				userId: d.UserID || (d.Meta && d.Meta.Login) || '',
+				name: d.UserName || 'Аноним',
+				text: text,
+				roles: d.Roles || [],
+			});
+		} else if (type === 'live') {
+			var lt = lower(d.Type || d.LiveType);
+			if (DONATION_TYPES.indexOf(lt) < 0) return;
+			var amount = findAmount(d, 0);
+			if (!(amount > 0)) return;
+			this.opts.onDonation && this.opts.onDonation({
+				service: d.Service,
+				name: d.UserName || d.Title || 'Аноним',
+				amount: amount,
+				text: messageText(d),
+			});
+		}
+	};
+
+	MinichatBridge.prototype.raw = function (payload) {
+		var json = JSON.stringify(payload);
+		if (this.opts.sendVia !== 'rest' && this.ws && this.ws.readyState === 1) {
+			this.ws.send(json);
+			return;
+		}
+		// запасной путь — REST API MiniChat
+		try {
+			fetch(this.api, { method: 'POST', mode: 'no-cors', body: json });
+		} catch (e) { /* нет сети — ничего не поделать */ }
+	};
+
+	MinichatBridge.prototype.reply = function (service, text) {
+		if (!service || NO_CHAT.indexOf(lower(service)) >= 0) return this.broadcast(text);
+		if (this.opts.serviceAllowed && !this.opts.serviceAllowed(service)) return false;
+		var q = this.queues[service] || (this.queues[service] = []);
+		q.push(String(text));
+		if (q.length > 25) q.splice(0, q.length - 25); // не копим бесконечно
+	};
+
+	// во все чаты, где были сообщения за последние 30 минут
+	MinichatBridge.prototype.broadcast = function (text) {
+		var t = Date.now() - 30 * 60000, any = false;
+		for (var s in this.services) {
+			if (this.services[s] >= t) {
+				if (this.opts.serviceAllowed && !this.opts.serviceAllowed(s)) continue;
+				this.reply(s, text);
+				any = true;
+			}
+		}
+		return any;
+	};
+
+	MinichatBridge.prototype.live = function (title, message) {
+		this.raw({ Type: 'Live', Data: { Type: 'Custom', Service: 'MiniChat', Title: title, Message: message, Data: { Source: 'ChatRPG' } } });
+	};
+
+	// склеиваем очередь в одно сообщение (лимиты платформ на частоту)
+	MinichatBridge.prototype.flush = function () {
+		for (var s in this.queues) {
+			var q = this.queues[s];
+			if (!q.length) continue;
+			var msg = q.shift();
+			while (q.length && (msg + ' | ' + q[0]).length <= this.maxLen) msg += ' | ' + q.shift();
+			if (msg.length > this.maxLen) msg = msg.slice(0, this.maxLen - 1) + '…';
+			this.raw({ Type: 'Message', Data: { Service: s, Message: msg, Hide: false } });
+			if (this.opts.onSent) this.opts.onSent(s, msg);
+		}
+	};
+
+	MinichatBridge.prototype.stop = function () {
+		this.stopped = true;
+		clearInterval(this.timer);
+		if (this.ws) this.ws.close();
+	};
+
+	return { MinichatBridge: MinichatBridge, messageText: messageText, findAmount: findAmount };
+}));

@@ -1,0 +1,360 @@
+/*
+ * Тесты движка Chat RPG (без браузера): node tests/test_chatrpg.js
+ * Проверяет сценарии (герой, поход, магазин, дуэль, рейд, голосование,
+ * сохранение) и гоняет фаззинг случайными командами.
+ */
+'use strict';
+var assert = require('assert');
+var path = require('path');
+var RPG = require(path.join(__dirname, '..', 'js', 'game.js'));
+
+var failures = 0;
+function test(name, fn) {
+	try {
+		fn();
+		console.log('  ✓ ' + name);
+	} catch (e) {
+		failures++;
+		console.log('  ✗ ' + name + '\n    ' + (e.stack || e));
+	}
+}
+
+// детерминированный ГПСЧ
+function lcg(seed) {
+	var s = seed >>> 0;
+	return function () {
+		s = (s * 1664525 + 1013904223) >>> 0;
+		return s / 4294967296;
+	};
+}
+
+function harness(config, seed) {
+	var clock = { t: 1700000000000 };
+	var sent = [], lives = [], saves = [];
+	var game = RPG.createGame({
+		config: config || {},
+		now: function () { return clock.t; },
+		random: lcg(seed || 42),
+		out: {
+			reply: function (service, text) { sent.push({ service: service, text: text }); },
+			broadcast: function (text) { sent.push({ service: '*', text: text }); },
+			live: function (title, msg) { lives.push({ title: title, msg: msg }); },
+			save: function (data) { saves.push(data); },
+			error: function (e) { throw e; },
+		},
+	});
+	function say(name, text, extra) {
+		var m = { service: (extra && extra.service) || 'Twitch', userId: name.toLowerCase(), name: name, text: text, roles: (extra && extra.roles) || [] };
+		game.onMessage(m);
+	}
+	function advance(sec) {
+		for (var i = 0; i < sec; i++) {
+			clock.t += 1000;
+			game.tick();
+		}
+	}
+	function last() {
+		return sent.length ? sent[sent.length - 1].text : '';
+	}
+	return { game: game, clock: clock, sent: sent, lives: lives, saves: saves, say: say, advance: advance, last: last };
+}
+
+console.log('Chat RPG — движок');
+
+test('создание героя с классом и профиль', function () {
+	var h = harness();
+	h.say('Max', '!герой маг');
+	assert.ok(/Маг/.test(h.last()), h.last());
+	var hero = h.game.state.heroes['Twitch:max'];
+	assert.strictEqual(hero.cls, 'mage');
+	h.say('Max', '!я');
+	assert.ok(/ур\. 1/.test(h.last()), h.last());
+	assert.ok(h.last().indexOf('@Max') >= 0);
+});
+
+test('английские алиасы и «ё»', function () {
+	var h = harness();
+	h.say('Bob', '!hero archer');
+	assert.strictEqual(h.game.state.heroes['Twitch:bob'].cls, 'ranger');
+	h.say('Bob', '!КЛАСС ЖРЕЦ');
+	assert.strictEqual(h.game.state.heroes['Twitch:bob'].cls, 'cleric');
+});
+
+test('чужие команды и обычный текст игнорируются', function () {
+	var h = harness();
+	h.say('Max', 'привет всем');
+	h.say('Max', '!song');
+	h.say('Max', '!');
+	assert.strictEqual(h.sent.length, 0);
+});
+
+test('поход: кулдаун и единичное предупреждение', function () {
+	var h = harness({ questCooldown: 90 });
+	h.say('Max', '!герой воин');
+	h.say('Max', '!поход');
+	var n = h.sent.length;
+	h.say('Max', '!поход');
+	h.say('Max', '!поход');
+	h.say('Max', '!поход');
+	assert.strictEqual(h.sent.length, n + 1, 'должно быть ровно одно предупреждение');
+	h.advance(91);
+	h.say('Max', '!поход');
+	assert.strictEqual(h.sent.length, n + 2);
+});
+
+test('поход создаёт героя автоматически', function () {
+	var h = harness();
+	h.say('Newbie', '!поход');
+	assert.ok(h.game.state.heroes['Twitch:newbie']);
+	assert.ok(/создан герой/.test(h.last()), h.last());
+});
+
+test('магазин и покупки', function () {
+	var h = harness({ startGold: 500 });
+	h.say('Max', '!герой воин');
+	h.say('Max', '!купить оружие');
+	var hero = h.game.state.heroes['Twitch:max'];
+	assert.strictEqual(hero.weapon, 1);
+	assert.strictEqual(hero.gold, 440);
+	h.say('Max', '!купить зелье 3');
+	assert.strictEqual(hero.potions, 4);
+	h.say('Max', '!купить броню');
+	assert.strictEqual(hero.armor, 1);
+	h.say('Max', '!магазин');
+	assert.ok(/лавка/.test(h.last()));
+});
+
+test('опыт поднимает уровень и лечит', function () {
+	var h = harness({ questCooldown: 1 });
+	h.say('Max', '!герой воин');
+	var hero = h.game.state.heroes['Twitch:max'];
+	for (var i = 0; i < 60; i++) {
+		h.advance(2);
+		hero.hp = Math.max(hero.hp, 1);
+		hero.downUntil = 0;
+		h.say('Max', '!поход');
+	}
+	assert.ok(hero.level >= 3, 'уровень ' + hero.level);
+});
+
+test('дуэль со ставкой', function () {
+	var h = harness({ startGold: 100 });
+	h.say('Max', '!герой воин');
+	h.say('Kot', '!герой маг');
+	h.say('Max', '!дуэль @kot 40');
+	assert.ok(/вызывает тебя на дуэль/.test(h.last()), h.last());
+	h.say('Kot', '!принять');
+	assert.ok(/Дуэль Max vs Kot/.test(h.last()), h.last());
+	var a = h.game.state.heroes['Twitch:max'], b = h.game.state.heroes['Twitch:kot'];
+	assert.strictEqual(a.gold + b.gold, 200);
+	assert.ok(a.gold === 140 || b.gold === 140);
+});
+
+test('дуэль истекает', function () {
+	var h = harness();
+	h.say('Max', '!герой');
+	h.say('Kot', '!герой');
+	h.say('Max', '!дуэль Kot');
+	h.advance(61);
+	var n = h.sent.length;
+	h.say('Kot', '!принять');
+	assert.strictEqual(h.sent.length, n);
+});
+
+test('рейд: только админ вызывает, урон, победа и награды', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	h.say('Max', '!герой маг');
+	h.say('Kot', '!герой воин');
+	h.say('Max', '!рейд');
+	assert.strictEqual(h.game.state.boss, null, 'не-админ не может вызвать босса');
+	h.say('Streamer', '!рейд дракон', { roles: ['Owner'] });
+	var boss = h.game.state.boss;
+	assert.ok(boss && boss.id === 'dragon');
+	assert.ok(h.lives.some(function (l) { return /Рейд-босс/.test(l.title); }));
+	var goldBefore = h.game.state.heroes['Twitch:max'].gold;
+	for (var i = 0; i < 400 && h.game.state.boss; i++) {
+		h.say('Max', '!удар');
+		h.say('Kot', '!удар');
+		h.say('Max', '!навык');
+		h.say('Kot', '!зелье');
+		h.say('Max', '!зелье');
+		h.advance(1);
+	}
+	// либо убили, либо сбежал по таймеру — оба исхода валидны, но с 2 героями и 240 c обычно убивают
+	assert.strictEqual(h.game.state.boss, null);
+	assert.ok(h.sent.some(function (s) { return /Победа над боссом|сбежал/.test(s.text); }));
+	if (h.game.state.stats.bosses) assert.ok(h.game.state.heroes['Twitch:max'].gold > goldBefore);
+});
+
+test('донат бьёт босса и призывает его', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0, bossOnDonation: 300 });
+	h.say('Max', '!герой');
+	h.game.onDonation({ name: 'Rich', amount: 100 });
+	assert.strictEqual(h.game.state.boss, null);
+	assert.ok(h.game.state.buffs.length === 1, 'бафф «Щедрость»');
+	h.game.onDonation({ name: 'Rich', amount: 500 });
+	assert.ok(h.game.state.boss, 'босс призван донатом');
+	var hp = h.game.state.boss.hp;
+	h.game.onDonation({ name: 'Rich', amount: 50 });
+	assert.strictEqual(h.game.state.boss.hp, hp - 50);
+});
+
+test('жрец лечит и поднимает павших', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	h.say('Heal', '!герой жрец');
+	h.say('Tank', '!герой воин');
+	h.game.spawnBoss('goblin');
+	h.say('Tank', '!удар');
+	var tank = h.game.state.heroes['Twitch:tank'];
+	tank.hp = 0;
+	tank.downUntil = h.clock.t + 100000;
+	h.say('Heal', '!навык');
+	assert.ok(tank.hp > 0, 'танк поднят');
+});
+
+test('голосование: «1» без «!», смена голоса, итог', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0, voteDuration: 30 });
+	h.say('Max', '!герой');
+	h.game.startVote(9); // Баллада: 1 — бафф опыта
+	h.say('Max', '1');
+	h.say('Kot', '!2');
+	h.say('Kot', '!1'); // передумал
+	var v = h.game.state.vote;
+	assert.strictEqual(v.options[0].votes, 2);
+	assert.strictEqual(v.options[1].votes, 0);
+	h.advance(31);
+	assert.strictEqual(h.game.state.vote, null);
+	assert.ok(/выбрали «Да, пусть поёт!»/.test(h.sent.map(function (s) { return s.text; }).join('\n')));
+	assert.ok(h.game.state.buffs.some(function (b) { return b.name === 'Слава героев'; }));
+});
+
+test('голосование может призвать босса', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0, voteDuration: 10 });
+	h.say('Max', '!герой');
+	h.game.startVote(1); // Портал: 1 — демон
+	h.say('Max', '!1');
+	h.advance(11);
+	assert.ok(h.game.state.boss && h.game.state.boss.id === 'demon');
+});
+
+test('авто-рейд и авто-событие по таймеру при активных зрителях', function () {
+	var h = harness({ bossInterval: 2, eventInterval: 1, voteDuration: 20, bossDuration: 30 });
+	h.say('Max', '!герой');
+	h.advance(35);
+	assert.ok(h.game.state.vote, 'событие стартовало');
+	h.advance(25);
+	assert.strictEqual(h.game.state.vote, null);
+	h.say('Max', '!я');
+	h.advance(70);
+	assert.ok(h.game.state.boss || h.sent.some(function (s) { return /РЕЙД/.test(s.text); }), 'рейд стартовал');
+});
+
+test('после рейда событие не «голодает» (идёт между рейдами)', function () {
+	var h = harness({ bossInterval: 2, eventInterval: 1, voteDuration: 10, bossDuration: 20 });
+	h.say('Max', '!герой');
+	h.game.spawnBoss('goblin');
+	h.advance(21); // босс сбежал
+	assert.strictEqual(h.game.state.boss, null);
+	var ev = h.game.state.nextEventAt, bs = h.game.state.nextBossAt;
+	assert.ok(ev < bs, 'событие раньше следующего рейда');
+	h.say('Max', '!я');
+	h.advance(Math.ceil((ev - h.clock.t) / 1000) + 1);
+	assert.ok(h.game.state.vote, 'событие началось');
+});
+
+test('без активных зрителей авто-события не стартуют', function () {
+	var h = harness({ bossInterval: 1, eventInterval: 1 });
+	h.advance(600);
+	assert.strictEqual(h.sent.length, 0);
+});
+
+test('пауза и продолжение', function () {
+	var h = harness();
+	h.say('Max', '!герой');
+	h.say('Mod', '!рпг пауза', { roles: ['Moderator'] });
+	assert.ok(h.game.state.paused);
+	var n = h.sent.length;
+	h.say('Max', '!поход');
+	assert.strictEqual(h.sent.length, n);
+	h.say('Mod', '!рпг старт', { roles: ['Moderator'] });
+	assert.ok(!h.game.state.paused);
+});
+
+test('админ по списку ников из настроек', function () {
+	var h = harness({ admins: 'Helper, Other', bossInterval: 0 });
+	h.say('helper', '!рейд');
+	assert.ok(h.game.state.boss);
+});
+
+test('сохранение и загрузка', function () {
+	var h = harness({ startGold: 300 });
+	h.say('Max', '!герой лучник');
+	h.say('Max', '!купить оружие');
+	h.advance(15);
+	assert.ok(h.saves.length >= 1, 'автосохранение');
+	var data = h.game.serialize();
+	var g2 = RPG.createGame({ save: data });
+	var hero = g2.state.heroes['Twitch:max'];
+	assert.strictEqual(hero.cls, 'ranger');
+	assert.strictEqual(hero.weapon, 1);
+	assert.strictEqual(RPG.createGame({ save: '{broken' }).state.heroes['x'], undefined);
+	// прототип не загрязняется
+	var evil = JSON.stringify({ v: 1, heroes: { '__proto__': { cls: 'mage', level: 99 } } });
+	var g3 = RPG.createGame({ save: evil });
+	assert.strictEqual(({}).level, undefined);
+	assert.ok(g3);
+});
+
+test('разные платформы — разные герои, ответы уходят на свою платформу', function () {
+	var h = harness();
+	h.say('Max', '!герой', { service: 'Twitch' });
+	h.say('Max', '!герой', { service: 'VKPlay' });
+	assert.strictEqual(Object.keys(h.game.state.heroes).length, 2);
+	assert.strictEqual(h.sent[1].service, 'VKPlay');
+});
+
+test('view() отдаёт данные для оверлея', function () {
+	var h = harness({ bossInterval: 0 });
+	h.say('Max', '!герой');
+	h.game.spawnBoss('troll');
+	h.say('Max', '!удар');
+	h.game.startVote(0);
+	var v = h.game.view();
+	assert.ok(v.boss && v.boss.pct < 1 && v.boss.top.length === 1);
+	assert.ok(v.vote && v.vote.options.length === 3);
+	assert.ok(v.top.length === 1 && v.feed.length > 0);
+});
+
+test('фаззинг: 20 000 случайных команд без исключений и без ответов на «!»', function () {
+	var h = harness({ bossInterval: 1, eventInterval: 1, questCooldown: 5, voteDuration: 15, bossDuration: 60 }, 7);
+	var r = lcg(99);
+	var names = ['Max', 'Kot', 'Owl', 'Маша', 'l33t', '__proto__', 'constructor', 'Bot_1'];
+	var cmds = ['!герой', '!герой маг', '!класс лучник', '!класс жрец', '!я', '!поход', '!отдых', '!зелье', '!магазин',
+		'!купить зелье', '!купить оружие', '!купить броню', '!купить', '!дуэль Max', '!дуэль Kot 10', '!дуэль', '!принять',
+		'!отказ', '!топ', '!удар', '!навык', '!босс', '!1', '!2', '!3', '1', '2', '!rpg', '!рейд', '!событие', 'текст', '!рпг пауза', '!рпг старт',
+		'!дуэль __proto__ 99999', '!купить зелье -5', '!класс ' + 'x'.repeat(500)];
+	for (var i = 0; i < 20000; i++) {
+		var who = names[Math.floor(r() * names.length)];
+		var roles = r() < 0.05 ? ['Owner'] : [];
+		h.say(who, cmds[Math.floor(r() * cmds.length)], { roles: roles, service: r() < 0.3 ? 'VKPlay' : 'Twitch' });
+		if (r() < 0.02) h.game.onDonation({ name: who, amount: Math.floor(r() * 1000) });
+		if (r() < 0.3) h.advance(1);
+	}
+	h.sent.forEach(function (s) {
+		assert.ok(s.text.charAt(0) !== '!', 'ответ начинается с «!»: ' + s.text);
+		assert.ok(s.text.indexOf('undefined') < 0 && s.text.indexOf('NaN') < 0, 'мусор в ответе: ' + s.text);
+	});
+	for (var k in h.game.state.heroes) {
+		var hero = h.game.state.heroes[k];
+		assert.ok(hero.gold >= 0 && hero.potions >= 0, 'отрицательные ресурсы у ' + k);
+		assert.ok(hero.hp <= h.game._internal.maxHp(hero), 'hp > max у ' + k);
+	}
+	console.log('    ответов бота: ' + h.sent.length + ', героев: ' + Object.keys(h.game.state.heroes).length +
+		', боссов убито: ' + h.game.state.stats.bosses + ', событий: ' + h.game.state.stats.events);
+});
+
+if (failures) {
+	console.log('\nПровалено тестов: ' + failures);
+	process.exit(1);
+}
+console.log('\nВсе тесты пройдены');

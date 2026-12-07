@@ -1,0 +1,24 @@
+name: Chat RPG CI
+
+# Тесты движка на каждый push и pull request.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Тесты движка
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Тесты движка (23 сценария + фаззинг)
+        run: node tests/test_chatrpg.js
+
+      - name: Тесты сервера (API, платформы, сохранения)
+        run: node tests/test_server.js

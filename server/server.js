@@ -1,0 +1,442 @@
+/*
+ * Chat RPG — сервер (вариант «Б» из NOTES.md §6.3).
+ *
+ * Маленькая Node-программа, которая:
+ *  - сама держит связь с MiniChat (мост js/bridge.js переиспользуется как есть);
+ *  - крутит игровой движок js/game.js (без браузера);
+ *  - хранит героев в saves/heroes.json с ежедневными копиями (server/store.js);
+ *  - отдаёт пульт (/panel) и оверлей (/overlay) по http://localhost:PORT.
+ *
+ * Запуск: node server/server.js [--port 8090] [--host 0.0.0.0] [--demo] [--dir saves]
+ *   --demo  — имитация чата с ботами-зрителями (MiniChat не нужен).
+ *
+ * API: /api/state, /api/stream (SSE), /api/export, POST /api/cmd.
+ */
+'use strict';
+var http = require('http');
+var fs = require('fs');
+var path = require('path');
+
+var ROOT = path.join(__dirname, '..');
+var ChatRPG = require(path.join(ROOT, 'js', 'game.js'));
+var Bridge = require(path.join(ROOT, 'js', 'bridge.js'));
+var createStore = require('./store.js');
+var DemoBridge = require('./demo.js');
+
+var SERVER_DEFAULTS = {
+	httpPort: 8090,        // порт, на котором сервер отдаёт пульт и оверлей
+	httpHost: '0.0.0.0',   // адрес
+	mcHost: 'localhost',   // где слушает MiniChat
+	mcPort: 4848,
+	sendVia: 'ws',         // 'ws' | 'rest' (POST /api MiniChat)
+	botName: '',           // имя, под которым бот пишет в чат (для фильтра эха)
+	platforms: {},         // «Сервис» -> { replies: true|false } — переключатели пульта
+};
+
+// сервисы, в чат которых писать нельзя (дублирует список моста — для пульта)
+var NO_CHAT = ['minichat', 'unknown', 'donationalerts', 'donatepay', 'qiwidonate', 'donatty',
+	'donatestream', 'oda', 'streamengine', 'boosty', 'streamer.bot'];
+
+function merge(a, b) {
+	var o = {}, k;
+	for (k in a) o[k] = a[k];
+	if (b) for (k in b) o[k] = b[k];
+	return o;
+}
+
+function lower(s) { return String(s || '').toLowerCase(); }
+
+/* ================================================================== сервер */
+function createServer(opts) {
+	opts = opts || {};
+	var log = opts.log || function () {};
+	var cfgDir = path.resolve(opts.dir || path.join(ROOT, 'saves'));
+	var store = createStore(cfgDir);
+
+	var saved = store.readConfig() || {};
+	var settings = merge(SERVER_DEFAULTS, saved.server || {});
+	if (process.env.PORT) settings.httpPort = Number(process.env.PORT) || settings.httpPort;
+	if (opts.port) settings.httpPort = opts.port;
+	if (opts.host) settings.httpHost = opts.host;
+
+	var sseClients = [];
+	var sentLog = []; // что бот написал в чаты (последние 25) — для пульта
+	var incomingLog = []; // что писали зрители (последние 30) — для пульта
+	var demoMode = !!opts.demo; // режим теста с ботами (переключается с пульта, не сохраняется)
+
+	function persistConfig() {
+		store.writeConfig({ server: settings, game: game.config });
+	}
+
+	/* ---------------- игра */
+	var game = ChatRPG.createGame({
+		config: saved.game || {},
+		out: {
+			reply: function (s, t) { bridge.reply(s, t); },
+			broadcast: function (t) { bridge.broadcast(t); },
+			live: function (title, msg) { bridge.live(title, msg); },
+			log: function () {},
+			changed: function () {},
+			save: function (json) { store.writeSave(json); },
+			error: function (e) { log('ошибка движка: ' + (e && e.message || e)); },
+		},
+	});
+	var savedGame = store.readSave();
+	if (savedGame) log('сохранение загружено: ' + cfgDir);
+
+	function markDirty() { game.state.dirty = true; }
+
+	/* ---------------- платформы */
+	function platformReplies(service) {
+		var p = settings.platforms[lower(service)];
+		return p ? p.replies !== false : true;
+	}
+	function serviceAllowed(service) {
+		if (!service || NO_CHAT.indexOf(lower(service)) >= 0) return false;
+		return platformReplies(service);
+	}
+	function serviceInfo() {
+		var seen = {};
+		for (var s in bridge.services) seen[s] = bridge.services[s];
+		for (var p in settings.platforms) {
+			var canon = Object.keys(seen).filter(function (x) { return lower(x) === p; })[0];
+			seen[canon || p] = seen[canon || p] || 0;
+		}
+		var out = {};
+		for (var name in seen) {
+			out[name] = {
+				lastMsg: seen[name] || 0,
+				recent: Date.now() - (seen[name] || 0) < 30 * 60000,
+				replies: platformReplies(name),
+				writable: NO_CHAT.indexOf(lower(name)) < 0,
+			};
+		}
+		return out;
+	}
+
+	/* ---------------- мост */
+	var bridge = null;
+	function makeBridge() {
+		var o = {
+			host: settings.mcHost,
+			port: settings.mcPort,
+			sendVia: settings.sendVia,
+			onMessage: handleIncoming,
+			onDonation: function (d) {
+				log('донат: ' + d.name + ' — ' + d.amount);
+				incomingLog.unshift({ service: d.service, name: d.name, text: '💰 ' + d.amount, ts: Date.now() });
+				if (incomingLog.length > 30) incomingLog.length = 30;
+				game.onDonation(d);
+			},
+			onStatus: function (s, info) { log('мост: ' + s + ' (' + info + ')'); },
+			onSent: function (s, t) { sentLog.unshift({ service: s, text: t, ts: Date.now() }); if (sentLog.length > 25) sentLog.length = 25; },
+			serviceAllowed: serviceAllowed,
+		};
+		if (demoMode) return new DemoBridge(o);
+		if (opts.bridgeFactory) return opts.bridgeFactory(o);
+		return new Bridge.MinichatBridge(o);
+	}
+	function startBridge() {
+		bridge = makeBridge();
+		log('мост запущен: ' + (demoMode ? 'ДЕМО — боты-зрители' : bridge.url));
+	}
+	function restartBridge() {
+		if (bridge && bridge.stop) { try { bridge.stop(); } catch (e) { /* ок */ } }
+		startBridge();
+	}
+	startBridge();
+
+	function handleIncoming(m) {
+		// эхо собственных ответов и «пустые» имена пропускаем
+		if (settings.botName && lower(m.name) === lower(settings.botName)) return;
+		incomingLog.unshift({ service: m.service, name: m.name, text: m.text, ts: Date.now() });
+		if (incomingLog.length > 30) incomingLog.length = 30;
+		game.onMessage(m);
+	}
+
+	/* ---------------- данные для пульта */
+	function heroList() {
+		var cls = ChatRPG.content.classes, wp = ChatRPG.content.weapons, ar = ChatRPG.content.armors;
+		return Object.keys(game.state.heroes).map(function (k) {
+			var h = game.state.heroes[k], c = cls[h.cls] || {};
+			return {
+				key: k, name: h.name, service: h.service, cls: h.cls,
+				clsIcon: c.icon || '', clsName: c.name || h.cls,
+				level: h.level, xp: h.xp, xpNeed: game._internal.xpNeed(h),
+				hp: Math.max(0, h.hp), maxHp: game._internal.maxHp(h),
+				gold: h.gold, potions: h.potions,
+				weapon: wp[h.weapon] || '', armor: ar[h.armor] || '',
+				kills: h.kills, duelsWon: h.duelsWon, bossDamage: h.bossDamage || 0,
+				down: h.hp <= 0, lastSeen: h.lastSeen,
+			};
+		}).sort(function (a, b) { return b.level - a.level || b.xp - a.xp || b.gold - a.gold; });
+	}
+
+	function stateSnapshot() {
+		return {
+			view: game.view(),
+			status: bridge.status || 'offline',
+			url: demoMode ? 'режим теста (боты)' : ('ws://' + settings.mcHost + ':' + settings.mcPort + '/Chat'),
+			demo: demoMode,
+			services: serviceInfo(),
+			heroes: heroList(),
+			bosses: ChatRPG.content.bosses.map(function (b) { return { id: b.id, name: b.name, icon: b.icon }; }),
+			settings: { server: settings, game: game.config },
+			sentLog: sentLog,
+			incomingLog: incomingLog,
+			backups: store.listBackups(),
+			stats: game.state.stats,
+			version: ChatRPG.version,
+			now: Date.now(),
+		};
+	}
+
+	/* ---------------- команды пульта */
+	function cmd(body) {
+		var t = body && body.type;
+		switch (t) {
+			case 'raid':
+				game.spawnBoss(body.bossId || null, 'пульт');
+				return { ok: true };
+			case 'event':
+				game.startVote();
+				return { ok: true };
+			case 'demo':
+				demoMode = !!body.value;
+				restartBridge();
+				return { ok: true, demo: demoMode };
+			case 'pause':
+				game.state.paused = !!body.value;
+				markDirty();
+				return { ok: true };
+			case 'heroEdit': {
+				var h = game.state.heroes[body.key];
+				if (!h) return { ok: false, error: 'герой не найден' };
+				if (body.del) {
+					delete game.state.heroes[body.key];
+				} else {
+					if (typeof body.addGold === 'number') h.gold = Math.max(0, h.gold + body.addGold);
+					if (typeof body.setGold === 'number') h.gold = Math.max(0, body.setGold);
+					if (typeof body.addPotions === 'number') h.potions = Math.max(0, h.potions + body.addPotions);
+					if (typeof body.setHp === 'number') h.hp = Math.max(0, Math.min(game._internal.maxHp(h), body.setHp));
+				}
+				markDirty();
+				store.writeSave(game.serialize());
+				return { ok: true };
+			}
+			case 'announce':
+				if (!body.text) return { ok: false, error: 'пустой текст' };
+				bridge.broadcast(String(body.text).slice(0, 400));
+				return { ok: true };
+			case 'platform':
+				settings.platforms[lower(body.service)] = { replies: !!body.replies };
+				persistConfig();
+				return { ok: true };
+			case 'settings': {
+				if (body.game) for (var k in body.game) {
+					if (k in ChatRPG.DEFAULTS) game.config[k] = body.game[k];
+				}
+				var mcChanged = body.server && (body.server.mcHost !== undefined || body.server.mcPort !== undefined || body.server.sendVia !== undefined);
+				if (body.server) for (var k2 in SERVER_DEFAULTS) {
+					if (body.server[k2] !== undefined) settings[k2] = body.server[k2];
+				}
+				persistConfig();
+				if (mcChanged && !demoMode) restartBridge();
+				return { ok: true };
+			}
+			case 'import': {
+				var data = typeof body.data === 'string' ? body.data : JSON.stringify(body.data);
+				if (!game.load(data)) return { ok: false, error: 'файл не подходит (v=1 требуется)' };
+				store.writeSave(game.serialize());
+				return { ok: true };
+			}
+			case 'reset': {
+				var S = game.state, k;
+				for (k in S.heroes) delete S.heroes[k];
+				S.stats = { bosses: 0, quests: 0, duels: 0, events: 0 };
+				S.buffs.length = 0; S.feed.length = 0; S.lastEvents.length = 0;
+				S.duels = {};
+				markDirty();
+				store.writeSave(game.serialize());
+				return { ok: true };
+			}
+			default:
+				return { ok: false, error: 'неизвестная команда: ' + t };
+		}
+	}
+
+	/* ---------------- http */
+	function json(res, code, obj, headers) {
+		var body = JSON.stringify(obj);
+		res.writeHead(code, merge({
+			'Content-Type': 'application/json; charset=utf-8',
+			'Cache-Control': 'no-store',
+		}, headers || {}));
+		res.end(body);
+	}
+
+	function readBody(req) {
+		return new Promise(function (resolve, reject) {
+			var chunks = [], size = 0;
+			req.on('data', function (c) {
+				size += c.length;
+				if (size > 8 * 1024 * 1024) { reject(new Error('слишком большой запрос')); req.destroy(); return; }
+				chunks.push(c);
+			});
+			req.on('end', function () {
+				try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); }
+				catch (e) { reject(e); }
+			});
+			req.on('error', reject);
+		});
+	}
+
+	var MIME = {
+		'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+		'.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml',
+		'.woff2': 'font/woff2', '.json': 'application/json; charset=utf-8',
+		'.png': 'image/png', '.ico': 'image/x-icon',
+	};
+
+	function sendFile(res, p, cache) {
+		fs.readFile(p, function (err, data) {
+			if (err) return json(res, 404, { error: 'нет файла: ' + p });
+			res.writeHead(200, {
+				'Content-Type': MIME[path.extname(p)] || 'application/octet-stream',
+				'Cache-Control': cache ? 'max-age=3600' : 'no-store',
+			});
+			res.end(data);
+		});
+	}
+
+	function public_(name) { return path.join(__dirname, 'public', name); }
+	function repo(name) { return path.join(ROOT, name); }
+
+	var server = http.createServer(function (req, res) {
+		var u = (req.url || '/').split('?')[0];
+		Promise.resolve().then(function () {
+			if (req.method === 'GET' || req.method === 'HEAD') {
+				if (u === '/') { res.writeHead(302, { Location: '/panel' }); return res.end(); }
+				if (u === '/panel') return sendFile(res, public_('panel.html'));
+				if (u === '/overlay') return sendFile(res, public_('overlay.html'));
+				if (u === '/panel.css') return sendFile(res, public_('panel.css'));
+				if (u === '/panel.js') return sendFile(res, public_('panel.js'));
+				if (u === '/themes.css') return sendFile(res, repo('themes.css'));
+				if (u === '/overlay.css') return sendFile(res, public_('overlay.css'));
+				if (u === '/overlay.js') return sendFile(res, public_('overlay.js'));
+				if (u === '/fonts/fonts.css') return sendFile(res, repo('fonts/fonts.css'), true);
+				if (u.slice(0, 8) === '/fonts/' && /^[.\w-]+$/.test(u.slice(8))) return sendFile(res, repo(u.slice(1)), true);
+				// классическая версия для OBS без сервера — /classic
+				if (u === '/classic' || u === '/index.html') return sendFile(res, repo('index.html'));
+				if (/^\/docs\/[\w.-]+\.svg$/.test(u)) return sendFile(res, repo(u.slice(1)), true);
+				if (u === '/style.css') return sendFile(res, repo('style.css'));
+				if (u.slice(0, 4) === '/js/' && /^\/js\/[\w.-]+\.js$/.test(u)) return sendFile(res, repo(u.slice(1)));
+				if (u === '/api/state') return json(res, 200, stateSnapshot());
+				if (u === '/api/export') {
+					return json(res, 200, { ok: true, data: JSON.parse(game.serialize()) }, {
+						'Content-Disposition': 'attachment; filename="chatrpg-heroes.json"',
+					});
+				}
+				if (u === '/api/stream') return sse(res);
+				return json(res, 404, { error: 'нет такого пути' });
+			}
+			if (req.method === 'POST' && (u === '/api/cmd' || u === '/api/import')) {
+				return readBody(req).then(function (body) {
+					var r = u === '/api/import' ? cmd({ type: 'import', data: body && (body.data || body) }) : cmd(body);
+					json(res, r.ok === false ? 400 : 200, r);
+				}).catch(function (e) { json(res, 400, { ok: false, error: String(e.message || e) }); });
+			}
+			return json(res, 405, { error: 'метод не поддерживается' });
+		}).catch(function (e) {
+			log('ошибка http: ' + (e && e.stack || e));
+			try { json(res, 500, { error: String(e.message || e) }); } catch (e2) { /* ответ уже ушёл */ }
+		});
+	});
+
+	function sse(res) {
+		res.writeHead(200, {
+			'Content-Type': 'text/event-stream; charset=utf-8',
+			'Cache-Control': 'no-store',
+			'Connection': 'keep-alive',
+		});
+		res.write('retry: 3000\n\n');
+		sseClients.push(res);
+		res.on('close', function () {
+			var i = sseClients.indexOf(res);
+			if (i >= 0) sseClients.splice(i, 1);
+		});
+	}
+
+	var timers = [];
+	// пульс игры: тик движка раз в секунду (рейды, атаки босса, автосохранение)
+	timers.push(setInterval(function () { game.tick(); }, 1000));
+	// SSE-поток состояния раз в секунду
+	timers.push(setInterval(function () {
+		if (bridge && bridge.setView) bridge.setView(game.view());
+		if (!sseClients.length) return;
+		var payload = 'data: ' + JSON.stringify({
+			view: game.view(),
+			status: bridge.status || 'offline',
+			url: demoMode ? 'режим теста (боты)' : ('ws://' + settings.mcHost + ':' + settings.mcPort + '/Chat'),
+			demo: demoMode,
+			services: serviceInfo(),
+		}) + '\n\n';
+		sseClients = sseClients.filter(function (r) { return !r.destroyed && r.writableLength < 1e6; });
+		sseClients.forEach(function (r) { try { r.write(payload); } catch (e) { /* закроется сама */ } });
+	}, 1000));
+
+	return {
+		http: server,
+		game: game,
+		get bridge() { return bridge; },
+		store: store,
+		settings: settings,
+		handleIncoming: handleIncoming,
+		restartBridge: restartBridge,
+		snapshot: stateSnapshot,
+		cmd: cmd,
+		listen: function (cb) {
+			server.listen(settings.httpPort, settings.httpHost, function () {
+				log('пульт:  http://localhost:' + settings.httpPort + '/panel');
+				log('оверлей: http://localhost:' + settings.httpPort + '/overlay');
+				if (cb) cb();
+			});
+		},
+		close: function () {
+			timers.forEach(clearInterval);
+			sseClients.forEach(function (r) { try { r.end(); } catch (e) { /* ок */ } });
+			try { store.writeSave(game.serialize()); } catch (e) { /* ок */ }
+			if (bridge && bridge.stop) { try { bridge.stop(); } catch (e) { /* ок */ } }
+			server.close();
+		},
+	};
+}
+
+/* ================================================================== запуск */
+function parseArgs(argv) {
+	var o = {};
+	for (var i = 2; i < argv.length; i++) {
+		var a = argv[i];
+		if (a === '--demo') o.demo = true;
+		else if (a === '--port' || a === '--host' || a === '--dir') o[a.slice(2)] = argv[++i];
+	}
+	return o;
+}
+
+if (require.main === module) {
+	var args = parseArgs(process.argv);
+	var ts = function () { return new Date().toLocaleTimeString('ru-RU'); };
+	var app = createServer({
+		port: args.port, host: args.host, dir: args.dir, demo: args.demo,
+		log: function (msg) { console.log('[' + ts() + '] ' + msg); },
+	});
+	console.log('⚔ Chat RPG v' + ChatRPG.version + (args.demo ? ' — ДЕМО (боты-зрители)' : ''));
+	app.listen();
+	process.on('SIGINT', function () {
+		console.log('\nСохраняю прогресс…');
+		app.close();
+		process.exit(0);
+	});
+}
+
+module.exports = { createServer: createServer, SERVER_DEFAULTS: SERVER_DEFAULTS };

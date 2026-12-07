@@ -1,0 +1,522 @@
+/* =====================================================================
+   Chat RPG — темы оформления панели и оверлея.
+
+   Тема включается атрибутом body[data-theme="…"]:
+   - классическая страница: настройка ⚙ или index.html?theme=pixel
+   - оверлей сервера:       /overlay?theme=pixel
+
+   Темы: classic · pixel · neon · parchment · terminal
+   Классы и раскладка не меняются — только скин.
+   ===================================================================== */
+
+/* ============================================================ 1. Классика
+   (золото на тёмном фиолетовом — стиль по умолчанию в style.css;
+    здесь только явно фиксируем, чтобы «Классика» работала после другой темы) */
+body[data-theme="classic"] {
+  --gold: #E9C46A;
+  --gold-hi: #FFE3A0;
+  --gold-2: #B8863B;
+  --ink: #F6EFE2;
+  --muted: #A99F8C;
+  --bg: rgba(17, 13, 24, 0.78);
+  --red: #E5484D;
+  --green: #4AD07E;
+  --blue: #5AA9FF;
+  --font-title: 'Kurale', Georgia, serif;
+  --font: 'Inter', 'Segoe UI', Arial, sans-serif;
+}
+
+/* ============================================================ 2. Пиксель (8-bit) */
+body[data-theme="pixel"] {
+  --gold: #FFC94D;
+  --gold-hi: #FFEFAF;
+  --gold-2: #B87A1E;
+  --ink: #E8F0D8;
+  --muted: #9FB07E;
+  --bg: rgba(20, 26, 18, 0.92);
+  --red: #E8503A;
+  --green: #6CCE4E;
+  --blue: #58A8F0;
+  --font-title: 'Pixelify Sans', 'Courier New', monospace;
+  --font: 'Pixelify Sans', 'Courier New', monospace;
+}
+
+body[data-theme="pixel"],
+body[data-theme="pixel"] .card {
+  border-radius: 0;
+}
+
+body[data-theme="pixel"] {
+  font-size: 15px;
+}
+
+body[data-theme="pixel"] .card {
+  background: var(--bg);
+  border: 3px solid #0A0D08;
+  outline: 3px solid var(--gold);
+  outline-offset: -6px;
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.55);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body[data-theme="pixel"] .card::before {
+  display: none;
+}
+
+body[data-theme="pixel"] .card,
+body[data-theme="pixel"] .chip,
+body[data-theme="pixel"] .banner,
+body[data-theme="pixel"] .offline-note,
+body[data-theme="pixel"] .feed .row,
+body[data-theme="pixel"] .demo-log .ln {
+  animation: none !important;
+}
+
+body[data-theme="pixel"] .hdr .logo {
+  border-radius: 0;
+  border: 3px solid var(--gold);
+  background: transparent;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  filter: none;
+}
+
+body[data-theme="pixel"] .hdr .ttl {
+  font-family: 'Pixelify Sans', monospace;
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: var(--gold);
+  text-shadow: 3px 3px 0 #000;
+  letter-spacing: 0.06em;
+}
+
+body[data-theme="pixel"] .boss-name,
+body[data-theme="pixel"] .vote-ttl,
+body[data-theme="pixel"] .title-sm {
+  font-family: 'Pixelify Sans', monospace;
+  text-shadow: 2px 2px 0 #000;
+}
+
+body[data-theme="pixel"] .hpbar,
+body[data-theme="pixel"] .opt,
+body[data-theme="pixel"] .timer {
+  border-radius: 0;
+  border: 2px solid #0A0D08;
+  outline: 2px solid rgba(255, 255, 255, 0.25);
+  outline-offset: -4px;
+}
+
+body[data-theme="pixel"] .hpfill {
+  background: repeating-linear-gradient(90deg, var(--red) 0 8px, #C23A28 8px 16px);
+  box-shadow: none;
+}
+
+body[data-theme="pixel"] .hpfill::after {
+  display: none;
+}
+
+body[data-theme="pixel"] .hpfill::before {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+body[data-theme="pixel"] .chip,
+body[data-theme="pixel"] .cmd {
+  border-radius: 0;
+  border: 2px solid #241A05;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+
+body[data-theme="pixel"] .opt .bar {
+  background: repeating-linear-gradient(90deg, rgba(88, 168, 240, 0.5) 0 8px, rgba(88, 168, 240, 0.28) 8px 16px);
+}
+
+body[data-theme="pixel"] .opt .num {
+  border-radius: 0;
+}
+
+body[data-theme="pixel"] .st {
+  border-radius: 0;
+}
+
+body[data-theme="pixel"] .demo-mode body,
+body[data-theme="pixel"] body.demo-mode {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 4px),
+    linear-gradient(135deg, #131A10, #1E2A16);
+}
+
+/* ============================================================ 3. Неон (cyberpunk) */
+body[data-theme="neon"] {
+  --gold: #00F0FF;
+  --gold-hi: #9FF8FF;
+  --gold-2: #0891B2;
+  --ink: #E8FBFF;
+  --muted: #6E93A8;
+  --bg: rgba(4, 8, 18, 0.82);
+  --red: #FF2A6A;
+  --green: #05F2C9;
+  --blue: #B967FF;
+  --font-title: 'Inter', 'Segoe UI', Arial, sans-serif;
+  --font: 'Inter', 'Segoe UI', Arial, sans-serif;
+  --line: rgba(0, 240, 255, 0.35);
+}
+
+body[data-theme="neon"] .card {
+  background:
+    linear-gradient(180deg, rgba(0, 240, 255, 0.05), rgba(0, 240, 255, 0) 35%),
+    var(--bg);
+  border: 1px solid rgba(0, 240, 255, 0.4);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 0 22px rgba(0, 240, 255, 0.12),
+    inset 0 0 30px rgba(0, 240, 255, 0.04);
+}
+
+body[data-theme="neon"] .card::before {
+  background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.8), transparent);
+}
+
+body[data-theme="neon"] .hdr .ttl {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #00F0FF;
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.8), 0 0 30px rgba(0, 240, 255, 0.4);
+}
+
+body[data-theme="neon"] .hdr .logo {
+  border-color: rgba(0, 240, 255, 0.6);
+  color: #00F0FF;
+  background: rgba(0, 240, 255, 0.08);
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.35);
+  filter: none;
+}
+
+body[data-theme="neon"] .boss {
+  border-color: rgba(255, 42, 106, 0.5);
+  background:
+    radial-gradient(ellipse at 18% 0%, rgba(255, 42, 106, 0.22), transparent 58%),
+    var(--bg);
+}
+
+body[data-theme="neon"] .boss::before {
+  background: linear-gradient(90deg, transparent, rgba(255, 42, 106, 0.8), transparent);
+}
+
+body[data-theme="neon"] .boss-name {
+  color: #FFD1E0;
+  text-shadow: 0 0 12px rgba(255, 42, 106, 0.8);
+}
+
+body[data-theme="neon"] .label {
+  color: #FF2A6A;
+  text-shadow: 0 0 8px rgba(255, 42, 106, 0.7);
+}
+
+body[data-theme="neon"] .vote .label {
+  color: #B967FF;
+  text-shadow: 0 0 8px rgba(185, 103, 255, 0.7);
+}
+
+body[data-theme="neon"] .hpfill {
+  background: linear-gradient(180deg, #FF2A6A, #B31247);
+  box-shadow: 0 0 18px rgba(255, 42, 106, 0.7);
+}
+
+body[data-theme="neon"] .chip {
+  background: rgba(0, 240, 255, 0.08);
+  color: #9FF8FF;
+  border: 1px solid rgba(0, 240, 255, 0.55);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.3);
+  text-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
+}
+
+body[data-theme="neon"] .cmd {
+  background: rgba(5, 242, 201, 0.12);
+  color: #7FFBE0;
+  box-shadow: inset 0 0 0 1px rgba(5, 242, 201, 0.5);
+  text-shadow: 0 0 8px rgba(5, 242, 201, 0.7);
+}
+
+body[data-theme="neon"] .opt .bar {
+  background: linear-gradient(90deg, rgba(185, 103, 255, 0.55), rgba(185, 103, 255, 0.15));
+  box-shadow: 0 0 14px rgba(185, 103, 255, 0.35);
+}
+
+body[data-theme="neon"] .opt .num {
+  background: #B967FF;
+  color: #fff;
+  box-shadow: 0 0 10px rgba(185, 103, 255, 0.6);
+}
+
+body[data-theme="neon"] .rank .v,
+body[data-theme="neon"] .idle .row b {
+  color: #05F2C9;
+  text-shadow: 0 0 8px rgba(5, 242, 201, 0.6);
+}
+
+body[data-theme="neon"] .timer.urgent {
+  background: #FF2A6A;
+  box-shadow: 0 0 14px rgba(255, 42, 106, 0.7);
+}
+
+body[data-theme="neon"] .st.s-online {
+  background: #05F2C9;
+  box-shadow: 0 0 10px #05F2C9;
+}
+
+body[data-theme="neon"] .demo-mode body,
+body[data-theme="neon"] body.demo-mode {
+  background:
+    radial-gradient(ellipse at 15% 5%, rgba(255, 42, 106, 0.2), transparent 50%),
+    radial-gradient(ellipse at 95% 90%, rgba(0, 240, 255, 0.18), transparent 50%),
+    linear-gradient(135deg, #030612, #0A0E24);
+}
+
+/* ============================================================ 4. Пергамент (светлая) */
+body[data-theme="parchment"] {
+  --gold: #A0522D;
+  --gold-hi: #C8763F;
+  --gold-2: #7C3A16;
+  --ink: #3A2A18;
+  --muted: #8A7355;
+  --bg: rgba(247, 240, 222, 0.94);
+  --red: #B3382E;
+  --green: #3E7D3A;
+  --blue: #2E5FA3;
+  --font-title: 'Kurale', Georgia, serif;
+  --font: 'Inter', 'Segoe UI', Arial, sans-serif;
+  --line: rgba(160, 82, 45, 0.35);
+}
+
+body[data-theme="parchment"] .card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 40%),
+    var(--bg);
+  border: 1px solid rgba(160, 82, 45, 0.45);
+  box-shadow: 0 6px 20px rgba(90, 62, 27, 0.3), inset 0 0 30px rgba(226, 205, 160, 0.5);
+}
+
+body[data-theme="parchment"] .card::before {
+  background: linear-gradient(90deg, transparent, rgba(160, 82, 45, 0.5), transparent);
+}
+
+body[data-theme="parchment"] .hdr .ttl {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #7C3A16;
+  text-shadow: none;
+}
+
+body[data-theme="parchment"] .hdr .logo {
+  color: #7C3A16;
+  background: rgba(160, 82, 45, 0.12);
+  border-color: rgba(160, 82, 45, 0.5);
+  box-shadow: none;
+  filter: none;
+}
+
+body[data-theme="parchment"] .hdr .meta,
+body[data-theme="parchment"] .muted,
+body[data-theme="parchment"] .cta,
+body[data-theme="parchment"] .help {
+  color: var(--muted);
+}
+
+body[data-theme="parchment"] .boss {
+  background:
+    radial-gradient(ellipse at 18% 0%, rgba(179, 56, 46, 0.14), transparent 58%),
+    var(--bg);
+}
+
+body[data-theme="parchment"] .boss-name {
+  color: #6E1F18;
+  text-shadow: none;
+}
+
+body[data-theme="parchment"] .hpbar {
+  background: rgba(90, 62, 27, 0.2);
+  border-color: rgba(160, 82, 45, 0.5);
+  box-shadow: none;
+}
+
+body[data-theme="parchment"] .hpfill {
+  background: linear-gradient(180deg, #D9534F, #A02B25);
+  box-shadow: none;
+}
+
+body[data-theme="parchment"] .hpfill::after {
+  display: none;
+}
+
+body[data-theme="parchment"] .hptext {
+  text-shadow: none;
+}
+
+body[data-theme="parchment"] .chip {
+  background: linear-gradient(180deg, #F2D9A4, #E4BF7A);
+  color: #4A2E10;
+  box-shadow: 0 2px 5px rgba(90, 62, 27, 0.3);
+}
+
+body[data-theme="parchment"] .cmd {
+  background: #E9C46A;
+  color: #3A2408;
+  box-shadow: 0 1px 3px rgba(90, 62, 27, 0.35);
+}
+
+body[data-theme="parchment"] .opt {
+  background: rgba(120, 85, 40, 0.1);
+  border-color: rgba(160, 82, 45, 0.3);
+}
+
+body[data-theme="parchment"] .opt.lead {
+  border-color: rgba(46, 95, 163, 0.7);
+}
+
+body[data-theme="parchment"] .opt .bar {
+  background: linear-gradient(90deg, rgba(46, 95, 163, 0.35), rgba(46, 95, 163, 0.12));
+}
+
+body[data-theme="parchment"] .feed .row.k-boss  { color: #8E2A22; }
+body[data-theme="parchment"] .feed .row.k-vote  { color: #274E86; }
+body[data-theme="parchment"] .feed .row.k-level { color: #7C5A16; }
+body[data-theme="parchment"] .feed .row.k-buff  { color: #2F5D2B; }
+
+body[data-theme="parchment"] .banner {
+  background: #F6E7DC;
+  color: #6E1F18;
+  border-color: #B3382E;
+}
+
+body[data-theme="parchment"] .demo-mode body,
+body[data-theme="parchment"] body.demo-mode {
+  background:
+    radial-gradient(ellipse at 20% 10%, rgba(160, 82, 45, 0.12), transparent 50%),
+    linear-gradient(135deg, #EFE3C4, #E2D0A8);
+}
+
+/* ============================================================ 5. Терминал (Матрица) */
+body[data-theme="terminal"] {
+  --gold: #00FF41;
+  --gold-hi: #B8FFC9;
+  --gold-2: #0FA82B;
+  --ink: #C8FFD1;
+  --muted: #4E9E5F;
+  --bg: rgba(2, 10, 4, 0.9);
+  --red: #FF4141;
+  --green: #00FF41;
+  --blue: #66FFB2;
+  --font-title: 'Courier New', ui-monospace, monospace;
+  --font: 'Courier New', ui-monospace, monospace;
+  --line: rgba(0, 255, 65, 0.3);
+}
+
+body[data-theme="terminal"] .card {
+  background: var(--bg);
+  border: 1px solid rgba(0, 255, 65, 0.35);
+  border-radius: 4px;
+  box-shadow: 0 0 18px rgba(0, 255, 65, 0.08), inset 0 0 24px rgba(0, 255, 65, 0.04);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body[data-theme="terminal"] .card::before {
+  background: linear-gradient(90deg, transparent, rgba(0, 255, 65, 0.55), transparent);
+}
+
+body[data-theme="terminal"] {
+  text-shadow: 0 0 5px rgba(0, 255, 65, 0.35);
+}
+
+body[data-theme="terminal"] .hdr .ttl {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #00FF41;
+  text-shadow: 0 0 10px rgba(0, 255, 65, 0.8);
+  letter-spacing: 0.08em;
+}
+
+body[data-theme="terminal"] .hdr .logo {
+  color: #00FF41;
+  background: rgba(0, 255, 65, 0.07);
+  border-color: rgba(0, 255, 65, 0.5);
+  border-radius: 4px;
+  box-shadow: 0 0 12px rgba(0, 255, 65, 0.25);
+  filter: none;
+}
+
+body[data-theme="terminal"] .boss {
+  border-color: rgba(255, 65, 65, 0.45);
+  background: radial-gradient(ellipse at 18% 0%, rgba(255, 65, 65, 0.12), transparent 58%), var(--bg);
+}
+
+body[data-theme="terminal"] .boss-name {
+  color: #FF9C9C;
+  text-shadow: 0 0 8px rgba(255, 65, 65, 0.5);
+}
+
+body[data-theme="terminal"] .label {
+  text-shadow: 0 0 6px rgba(255, 65, 65, 0.5);
+}
+
+body[data-theme="terminal"] .hpfill {
+  background: repeating-linear-gradient(90deg, #FF4141 0 10px, #A81414 10px 20px);
+  box-shadow: 0 0 12px rgba(255, 65, 65, 0.5);
+}
+
+body[data-theme="terminal"] .hpfill::after {
+  display: none;
+}
+
+body[data-theme="terminal"] .hpfill::before {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+body[data-theme="terminal"] .chip,
+body[data-theme="terminal"] .cmd {
+  background: rgba(0, 255, 65, 0.1);
+  color: #B8FFC9;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 255, 65, 0.45);
+}
+
+body[data-theme="terminal"] .opt .bar {
+  background: linear-gradient(90deg, rgba(0, 255, 65, 0.35), rgba(0, 255, 65, 0.1));
+}
+
+body[data-theme="terminal"] .opt .num {
+  background: #00FF41;
+  color: #04170A;
+  border-radius: 3px;
+}
+
+body[data-theme="terminal"] .timer,
+body[data-theme="terminal"] .boss-ico,
+body[data-theme="terminal"] .settings-box {
+  border-radius: 4px;
+}
+
+body[data-theme="terminal"] .settings-box {
+  background: #04170A;
+}
+
+/* развёртка ЭЛТ поверх всего (кроме настроек поверх) */
+body[data-theme="terminal"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 2px, transparent 2px 4px);
+}
+
+body[data-theme="terminal"] .demo-mode body,
+body[data-theme="terminal"] body.demo-mode {
+  background:
+    radial-gradient(ellipse at 20% 10%, rgba(0, 255, 65, 0.07), transparent 50%),
+    linear-gradient(135deg, #010703, #04170A);
+}

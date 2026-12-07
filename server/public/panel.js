@@ -1,0 +1,414 @@
+/* Пульт Chat RPG: SSE-поток состояния + команды на POST /api/cmd. Vanilla JS. */
+'use strict';
+
+var S = null;            // полный снимок /api/state
+var lastHeroes = '';     // для сравнения, чтобы не перерисовывать таблицу во время правки
+var lastPlatforms = '';
+var settingsShown = false;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+	return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+		return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+	});
+}
+function fmtSec(s) {
+	s = Math.max(0, Math.ceil(s));
+	var m = Math.floor(s / 60), r = s % 60;
+	return m + ':' + (r < 10 ? '0' : '') + r;
+}
+function timeStr(ts) { return new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+
+function toast(msg, err) {
+	var t = $('toast');
+	t.textContent = msg;
+	t.className = 'toast' + (err ? ' toast-err' : '');
+	t.hidden = false;
+	clearTimeout(toast._t);
+	toast._t = setTimeout(function () { t.hidden = true; }, 3200);
+}
+
+function api(url, body) {
+	return fetch(url, {
+		method: body === undefined ? 'GET' : 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: body === undefined ? undefined : JSON.stringify(body),
+	}).then(function (r) {
+		return r.json().then(function (j) {
+			if (!r.ok || j.ok === false) throw new Error(j.error || ('HTTP ' + r.status));
+			return j;
+		});
+	});
+}
+function cmd(body) {
+	return api('/api/cmd', body).then(function (r) {
+		refresh();
+		return r;
+	}).catch(function (e) { toast(e.message, true); });
+}
+function refresh() { return api('/api/state').then(function (st) { S = st; render(st); }).catch(function (e) { toast(e.message, true); }); }
+
+/* ------------------------------------------------------------ статус */
+function renderStatus(st) {
+	var dot = $('status').querySelector('.dot');
+	var txt = $('status-text');
+	if (st.demo) { dot.className = 'dot d-demo'; txt.textContent = 'режим теста (боты)'; }
+	else if (st.status === 'online') { dot.className = 'dot d-on'; txt.textContent = st.url.replace('ws://', ''); }
+	else if (st.status === 'connecting') { dot.className = 'dot d-idle'; txt.textContent = 'подключение…'; }
+	else { dot.className = 'dot d-off'; txt.textContent = 'нет связи с MiniChat'; }
+	$('pause-btn').textContent = st.view.paused ? '▶ Старт' : '⏸ Пауза';
+	var ver = $('ver') || $('ver2');
+	if (ver) ver.textContent = 'v' + st.version;
+}
+
+/* ------------------------------------------------------------ босс */
+function renderBoss(view) {
+	var has = !!view.boss;
+	$('boss-frame').hidden = !has;
+	$('boss-empty').hidden = has;
+	if (!has) return;
+	var b = view.boss;
+	$('boss-icon').textContent = b.icon || '👺';
+	$('boss-name').textContent = b.name;
+	$('boss-timer').textContent = fmtSec(b.left);
+	$('boss-fighters').textContent = '⚔ ' + b.fighters;
+	$('boss-hp').style.width = Math.max(0, Math.min(100, b.pct * 100)) + '%';
+	var top = (b.top || []).map(function (t, i) {
+		return '<span>' + (i + 1) + '. <b>' + esc(t.name) + '</b> — ' + t.dmg + ' урона</span>';
+	}).join('');
+	$('boss-top').innerHTML = top || '<span>Бить пока никто не успел — напишите !удар</span>';
+}
+
+/* ------------------------------------------------------------ голосование */
+function renderVote(view) {
+	var has = !!view.vote;
+	$('vote-frame').hidden = !has;
+	$('vote-empty').hidden = has;
+	$('event-start').disabled = has;
+	if (!has) return;
+	var v = view.vote;
+	$('vote-title').textContent = v.title;
+	$('vote-text').textContent = v.text;
+	$('vote-total').textContent = 'Голосов: ' + v.total;
+	$('vote-timer').textContent = fmtSec(v.left);
+	$('vote-options').innerHTML = v.options.map(function (o) {
+		return '<div class="vote-opt"><div class="vote-label"><span>!'
+
+ + o.n + ' — ' + esc(o.label) + '</span><span>' + o.votes + '</span></div>' +
+			'<div class="bar"><div class="bar-fill bar-vote-opt" style="width:' + Math.round(o.pct * 100) + '%"></div></div></div>';
+	}).join('');
+}
+
+/* ------------------------------------------------------------ летопись */
+function renderFeed(view) {
+	$('feed').innerHTML = (view.feed || []).map(function (e) {
+		return '<div class="feed-item"><span class="feed-time">' + timeStr(e.ts) + '</span><span class="feed-kind">' + esc(e.kind) + '</span>' + esc(e.text) + '</div>';
+	}).join('') || '<div class="muted-sm">Пока тихо…</div>';
+}
+function renderSentLog(st) {
+	$('sent-log').innerHTML = (st.sentLog || []).map(function (e) {
+		return '<div class="feed-item">[' + esc(e.service) + '] ' + esc(e.text) + '</div>';
+	}).join('') || '<div class="muted-sm">Бот ещё ничего не отправлял.</div>';
+}
+
+/* ------------------------------------------------------------ игроки */
+function heroRow(h) {
+	var hpPct = Math.round(Math.max(0, h.hp) / h.maxHp * 100);
+	return '<div class="hero' + (h.down ? ' hero-down' : '') + '" data-key="' + esc(h.key) + '">' +
+		'<div class="hero-line">' +
+			'<span>' + h.clsIcon + '</span>' +
+			'<span class="hero-name">' + esc(h.name) + '</span>' +
+			'<span class="hero-lvl">' + h.level + ' ур</span>' +
+			'<span class="hero-svc">' + esc(h.service) + '</span>' +
+			'<span class="hero-hp"><div class="bar"><div class="bar-fill bar-hp" style="width:' + hpPct + '%"></div></div></span>' +
+			'<span class="hero-stat">❤ ' + Math.max(0, h.hp) + '/' + h.maxHp + '</span>' +
+			(h.down ? '<span class="hero-stat" style="color:var(--red)">в нокауте</span>' : '') +
+		'</div>' +
+		'<div class="hero-line hero-gear">⚔ ' + esc(h.weapon) + ' · 🛡 ' + esc(h.armor) + ' · 🧪 ' + h.potions + ' · 💰 ' + h.gold +
+			' · убито ' + h.kills + ' · дуэлей ' + h.duelsWon + ' · урон по боссам ' + h.bossDamage + '</div>' +
+		'<div class="hero-actions">' +
+			'<span class="hero-stat">золото</span>' +
+			'<input class="mini-input" type="number" data-edit="gold" value="' + h.gold + '">' +
+			'<span class="hero-stat">зелья</span>' +
+			'<input class="mini-input" type="number" data-edit="potions" value="' + h.potions + '">' +
+			'<button class="mini-btn" data-act="hp" title="Полное исцеление">❤ 100%</button>' +
+			'<button class="mini-btn" data-act="del">🗑 сброс героя</button>' +
+		'</div>' +
+	'</div>';
+}
+
+function renderHeroes(st, force) {
+	var heroes = st.heroes || [];
+	var q = ($('hero-search').value || '').trim().toLowerCase();
+	var shown = q ? heroes.filter(function (h) {
+		return h.name.toLowerCase().indexOf(q) >= 0 || h.service.toLowerCase().indexOf(q) >= 0;
+	}) : heroes;
+	var key = JSON.stringify(shown);
+	if (!force && key === lastHeroes) return;
+	var editing = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.edit;
+	if (editing && !force) return; // не мешаем правке
+	lastHeroes = key;
+	$('heroes-list').innerHTML = shown.map(heroRow).join('') ||
+		'<div class="muted-sm">Героев ещё нет — они появятся, когда зрители напишут !герой.</div>';
+	$('players-count').textContent = heroes.length;
+	$('heroes-meta').textContent = 'всего ' + heroes.length + ' · активных за 10 мин: ' + st.view.active;
+}
+
+function heroAction(card, act, value, btn) {
+	var key = card.dataset.key;
+	if (act === 'del') {
+		if (btn.dataset.confirm !== '1') {
+			btn.dataset.confirm = '1';
+			btn.classList.add('confirm');
+			btn.textContent = 'точно сбросить?';
+			setTimeout(function () { btn.dataset.confirm = ''; btn.classList.remove('confirm'); btn.textContent = '🗑 сброс героя'; }, 4000);
+			return;
+		}
+		return cmd({ type: 'heroEdit', key: key, del: true }).then(function () { toast('Герой сброшен'); });
+	}
+	var body = { type: 'heroEdit', key: key };
+	if (act === 'hp') body.setHp = 99999;
+	if (act === 'gold') body.setGold = Math.max(0, Number(value) || 0);
+	if (act === 'potions') body.addPotions = (Number(value) || 0);
+	return cmd(body);
+}
+
+/* ------------------------------------------------------------ платформы */
+function renderPlatforms(st, force) {
+	var svcs = st.services || {};
+	var names = Object.keys(svcs);
+	var key = JSON.stringify(svcs);
+	if (!force && key === lastPlatforms) return;
+	lastPlatforms = key;
+	$('platforms-list').innerHTML = names.map(function (name) {
+		var p = svcs[name];
+		var state = !p.writable
+			? 'только чтение (донат-сервис)'
+			: (p.recent ? 'активен недавно' : 'тишина');
+		var seen = p.lastMsg ? 'писал в ' + timeStr(p.lastMsg) : 'пока не писал';
+		return '<div class="plat">' +
+			'<span class="plat-name">' + esc(name) + '</span>' +
+			'<span class="plat-state">' + state + ' · ' + seen + '</span>' +
+			'<label class="switch" title="Ответы бота в этот чат">' +
+				'<input type="checkbox" data-plat="' + esc(name) + '"' + (p.replies ? ' checked' : '') + (!p.writable ? ' disabled' : '') + '>' +
+				'<i></i>' +
+			'</label>' +
+		'</div>';
+	}).join('') || '<div class="muted-sm">Платформы появятся, когда в подключённых чатах придут первые сообщения.</div>';
+}
+
+/* ------------------------------------------------------------ настройки */
+var GAME_FIELDS = [
+	['tag', 'Префикс ответов бота'],
+	['admins', 'Доп. админы (через запятую)'],
+	['bossInterval', 'Рейды каждые N минут (0 — выкл.)'],
+	['bossDuration', 'Секунд на убийство босса'],
+	['bossAttackEvery', 'Секунд между атаками босса'],
+	['summaryEvery', 'Секунд между сводками рейда'],
+	['eventInterval', 'События каждые N минут (0 — выкл.)'],
+	['voteDuration', 'Секунд на голосование'],
+	['questCooldown', 'Перезарядка похода, сек'],
+	['restCooldown', 'Перезарядка отдыха, сек'],
+	['hitCooldown', 'Перезарядка удара, сек'],
+	['skillCooldown', 'Перезарядка навыка, сек'],
+	['duelCooldown', 'Перезарядка дуэлей, сек'],
+	['downTime', 'Секунд без сознания'],
+	['donationDamage', 'Урон боссу за 1 единицу доната'],
+	['bossOnDonation', 'Донат от суммы N призывает босса (0 — выкл.)'],
+	['donationBuffMinutes', 'Минут «Щедрости мецената»'],
+	['activeMinutes', 'Минут активности зрителя'],
+	['startGold', 'Стартовое золото героя'],
+];
+var SERVER_FIELDS = [
+	['mcHost', 'Хост MiniChat'],
+	['mcPort', 'Порт MiniChat'],
+	['botName', 'Имя бота в чате (фильтр эха)'],
+];
+
+function renderSettings(st, force) {
+	if (settingsShown && !force) return;
+	settingsShown = true;
+	var g = st.settings.game, sv = st.settings.server;
+	$('game-settings').innerHTML = GAME_FIELDS.map(function (f) {
+		return '<div class="field"><label>' + esc(f[1]) + '</label>' +
+			'<input class="input" data-set="game:' + esc(f[0]) + '" value="' + esc(g[f[0]]) + '"></div>';
+	}).join('');
+	$('server-settings').innerHTML = SERVER_FIELDS.map(function (f) {
+		return '<div class="field"><label>' + esc(f[1]) + '</label>' +
+			'<input class="input" data-set="server:' + esc(f[0]) + '" value="' + esc(sv[f[0]]) + '"></div>';
+	}).join('');
+	$('set-voteWithoutPrefix').checked = !!g.voteWithoutPrefix;
+	$('set-sendVia').checked = sv.sendVia === 'rest';
+	$('backups-note').textContent = 'Копий прогресса: ' + (st.backups.length || 0) +
+		(st.backups.length ? ' (последняя: ' + st.backups[0] + ')' : '');
+}
+
+function saveSettings() {
+	var body = { type: 'settings', game: {}, server: {} };
+	document.querySelectorAll('[data-set]').forEach(function (el) {
+		var parts = el.dataset.set.split(':');
+		var v = el.value;
+		if (parts[0] === 'game') {
+			var num = Number(v);
+			body.game[parts[1]] = (v !== '' && !isNaN(num)) ? num : v;
+			if (parts[1] === 'tag' && v === '') body.game.tag = '';
+		} else {
+			body.server[parts[1]] = (parts[1] === 'mcPort') ? (Number(v) || 4848) : v;
+		}
+	});
+	body.game.voteWithoutPrefix = $('set-voteWithoutPrefix').checked;
+	body.server.sendVia = $('set-sendVia').checked ? 'rest' : 'ws';
+	return cmd(body).then(function () {
+		settingsShown = false;
+		toast('Настройки сохранены');
+	});
+}
+
+/* ------------------------------------------------------------ тест с ботами */
+var lastIncoming = '';
+function renderDemo(st, force) {
+	var b = $('demo-toggle');
+	if (b) b.textContent = st.demo ? '⏹ Выключить ботов' : '🤖 Включить ботов';
+	var h = $('demo-hint');
+	if (h) h.textContent = st.demo ? 'боты играют — смотри «Игра» и летопись' : 'боты выключены';
+	var key = JSON.stringify(st.incomingLog || []);
+	if (!force && key === lastIncoming) return;
+	lastIncoming = key;
+	var el = $('incoming-log');
+	if (el) el.innerHTML = (st.incomingLog || []).map(function (e) {
+		return '<div class="feed-item"><span class="feed-time">' + timeStr(e.ts) + '</span><b>[' + esc(e.service) + ']</b> ' + esc(e.name) + ': ' + esc(e.text) + '</div>';
+	}).join('') || '<div class="muted-sm">Сообщений ещё не было — включи ботов или открой чат.</div>';
+}
+
+/* ------------------------------------------------------------ справка */
+var THEMES_GALLERY = [
+	['classic', 'Классика'], ['pixel', 'Пиксель'], ['neon', 'Неон'],
+	['parchment', 'Пергамент'], ['terminal', 'Терминал'],
+];
+var thumbsDone = false;
+function renderHelp(st, force) {
+	if (thumbsDone && !force) return;
+	thumbsDone = true;
+	$('theme-thumbs').innerHTML = THEMES_GALLERY.map(function (t) {
+		return '<a class="theme-thumb" href="/overlay?theme=' + t[0] + '" target="_blank" title="Открыть оверлей с темой «' + t[1] + '»">' +
+			'<img src="/docs/theme-' + t[0] + '.svg" alt="Тема ' + t[1] + '"><span>' + t[1] + '</span></a>';
+	}).join('');
+}
+
+/* ------------------------------------------------------------ главный рендер */
+function renderBossSelect(st, force) {
+	if (!force) return;
+	$('raid-pick').innerHTML = '<option value="">— выбрать —</option>' +
+		(st.bosses || []).map(function (b) { return '<option value="' + esc(b.id) + '">' + b.icon + ' ' + esc(b.name) + '</option>'; }).join('');
+}
+
+function render(st, force) {
+	renderStatus(st);
+	renderBossSelect(st, force);
+	renderBoss(st.view);
+	renderVote(st.view);
+	renderFeed(st.view);
+	renderSentLog(st);
+	renderHeroes(st, force);
+	renderPlatforms(st, force);
+	renderSettings(st, force);
+	renderDemo(st, force);
+	renderHelp(st, force);
+}
+
+/* ------------------------------------------------------------ события */
+document.querySelectorAll('.tab').forEach(function (t) {
+	t.addEventListener('click', function () {
+		document.querySelectorAll('.tab').forEach(function (x) { x.classList.remove('t-active'); });
+		document.querySelectorAll('.tab-section').forEach(function (x) { x.classList.remove('s-active'); });
+		t.classList.add('t-active');
+		document.querySelector('[data-section="' + t.dataset.tab + '"]').classList.add('s-active');
+	});
+});
+
+$('pause-btn').addEventListener('click', function () {
+	if (!S) return;
+	cmd({ type: 'pause', value: !S.view.paused });
+});
+$('raid-random').addEventListener('click', function () { cmd({ type: 'raid' }); });
+$('raid-summon').addEventListener('click', function () { cmd({ type: 'raid', bossId: $('raid-pick').value || null }); });
+$('event-start').addEventListener('click', function () { cmd({ type: 'event' }); });
+$('announce-send').addEventListener('click', function () {
+	var v = $('announce-text').value.trim();
+	if (!v) return;
+	cmd({ type: 'announce', text: v }).then(function () { $('announce-text').value = ''; toast('Отправлено в активные чаты'); });
+});
+$('announce-text').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('announce-send').click(); });
+
+$('hero-search').addEventListener('input', function () { if (S) renderHeroes(S, true); });
+
+document.addEventListener('change', function (e) {
+	var el = e.target;
+	if (el.dataset && el.dataset.edit) {
+		var card = el.closest('.hero');
+		heroAction(card, el.dataset.edit, el.value);
+	}
+	if (el.dataset && el.dataset.plat) {
+		cmd({ type: 'platform', service: el.dataset.plat, replies: el.checked })
+			.then(function () { toast('Ответы «' + el.dataset.plat + '»: ' + (el.checked ? 'вкл' : 'выкл')); });
+	}
+});
+document.addEventListener('click', function (e) {
+	var act = e.target.dataset && e.target.dataset.act;
+	if (act === 'hp') heroAction(e.target.closest('.hero'), 'hp');
+	if (act === 'del') heroAction(e.target.closest('.hero'), 'del', null, e.target);
+});
+document.addEventListener('keydown', function (e) {
+	if (e.key === 'Enter' && e.target.dataset && e.target.dataset.edit) e.target.blur();
+});
+
+$('settings-save').addEventListener('click', saveSettings);
+$('demo-toggle').addEventListener('click', function () {
+	if (!S) return;
+	cmd({ type: 'demo', value: !S.demo }).then(function (r) {
+		toast(r.demo ? 'Боты включены — они играют сами' : 'Боты выключены');
+	});
+});
+$('import-file').addEventListener('change', function () {
+	var f = this.files[0];
+	if (!f) return;
+	f.text().then(function (txt) { return cmd({ type: 'import', data: txt }); })
+		.then(function () { settingsShown = false; toast('Прогресс импортирован'); refresh(); })
+		.catch(function (e) { toast('Импорт не удался: ' + e.message, true); });
+	this.value = '';
+});
+$('reset-progress').addEventListener('click', function () {
+	var b = event.target;
+	if (b.dataset.confirm !== '1') {
+		b.dataset.confirm = '1';
+		b.textContent = 'точно сбросить ВСЁ?';
+		setTimeout(function () { b.dataset.confirm = ''; b.textContent = '🗑 Сбросить прогресс'; }, 5000);
+		return;
+	}
+	b.dataset.confirm = ''; b.textContent = '🗑 Сбросить прогресс';
+	cmd({ type: 'reset' }).then(function () { settingsShown = false; toast('Прогресс сброшен'); refresh(); });
+});
+
+/* ------------------------------------------------------------ старт */
+(function init() {
+	refresh();
+	// новичкам сразу показываем справку
+	try {
+		if (!localStorage.getItem('chatrpg.seenHelp')) {
+			localStorage.setItem('chatrpg.seenHelp', '1');
+			var t = document.querySelector('[data-tab="help"]');
+			if (t) t.click();
+		}
+	} catch (e) { /* приватный режим */ }
+	var es = new EventSource('/api/stream');
+	es.onmessage = function (ev) {
+		try {
+			var d = JSON.parse(ev.data);
+			if (S) {
+				S.view = d.view; S.status = d.status; S.url = d.url; S.services = d.services; S.demo = d.demo;
+				render(S);
+			}
+		} catch (e) { /* битый пакет — пропускаем */ }
+	};
+	es.onerror = function () { es.close(); setTimeout(init, 3000); };
+})();

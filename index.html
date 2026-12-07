@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Chat RPG — текстовая RPG для чата MiniChat</title>
+        <link href="fonts/fonts.css" rel="stylesheet" type="text/css">
+        <link href="style.css" rel="stylesheet" type="text/css">
+        <link href="themes.css" rel="stylesheet" type="text/css">
+    </head>
+
+    <body>
+        <div class="app" id="app">
+            <!-- демо-чат (только с ?demo=1) -->
+            <section class="demo" id="demo" hidden>
+                <header class="demo-hdr">
+                    <b>Демо-чат</b>
+                    <span class="demo-note">так игра выглядит в чате стрима</span>
+                </header>
+                <div class="demo-log" id="demo-log"></div>
+                <div class="demo-tools">
+                    <button type="button" data-act="bots" class="on">🤖 Зрители-боты</button>
+                    <button type="button" data-act="raid">🐉 Рейд</button>
+                    <button type="button" data-act="event">📜 Событие</button>
+                    <button type="button" data-act="donate">💸 Донат 300</button>
+                    <button type="button" data-act="ff">⏩ +1 мин</button>
+                    <button type="button" data-act="reset">🗑 Сброс</button>
+                </div>
+                <form class="demo-input" id="demo-form" autocomplete="off">
+                    <input id="demo-name" value="Вы" maxlength="24" title="Ваш ник">
+                    <input id="demo-text" placeholder="Напиши команду: !герой маг, !поход, !удар…" maxlength="200">
+                    <label title="Писать от имени стримера (доступны !рейд, !событие, !рпг пауза)"><input type="checkbox" id="demo-owner"> стример</label>
+                    <button type="submit">➤</button>
+                </form>
+            </section>
+
+            <!-- игровая панель (её видят зрители в OBS) -->
+            <section class="panel" id="panel"></section>
+        </div>
+
+        <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
+        <div class="banner" id="banner" hidden></div>
+
+        <button type="button" class="gear" id="gear" title="Настройки Chat RPG">⚙</button>
+        <div class="settings" id="settings" hidden>
+            <form class="settings-box" id="settings-form" autocomplete="off">
+                <h2>⚙ Настройки Chat RPG</h2>
+                <div class="settings-grid" id="settings-fields"></div>
+                <div class="settings-actions">
+                    <button type="submit" class="primary">Сохранить</button>
+                    <button type="button" data-act="export">⬇ Экспорт прогресса</button>
+                    <label class="btn">⬆ Импорт<input type="file" id="import-file" accept=".json,application/json" hidden></label>
+                    <button type="button" data-act="wipe" class="danger">Сбросить прогресс</button>
+                    <button type="button" data-act="close">Закрыть</button>
+                </div>
+                <p class="settings-hint">Настройки и прогресс хранятся в этом браузере (в OBS — в самом источнике).
+                    Любой параметр можно задать и в адресе: <code>index.html?port=4848&amp;bossInterval=15</code></p>
+            </form>
+        </div>
+
+        <script src="js/content.js"></script>
+        <script src="js/game.js"></script>
+        <script src="js/bridge.js"></script>
+        <script src="js/demo.js"></script>
+        <script src="js/ui.js"></script>
+    </body>
+
+</html>

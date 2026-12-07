@@ -1,0 +1,7 @@
+# Концы строк: bat-файлам нужен CRLF (иначе cmd.exe в Windows их ломает),
+# sh — LF; бинарники не трогаем.
+*.bat text eol=crlf
+*.sh text eol=lf
+*.woff2 binary
+*.png binary
+*.jpg binary
