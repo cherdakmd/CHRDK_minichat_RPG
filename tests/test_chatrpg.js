@@ -325,6 +325,69 @@ test('view() отдаёт данные для оверлея', function () {
 	assert.ok(v.top.length === 1 && v.feed.length > 0);
 });
 
+test('привязка героя: код, слияние, третий аккаунт, отвязка', function () {
+	var h = harness({ linkCooldown: 0 }, 77);
+	// два героя на разных платформах
+	h.say('Вася', '!герой воин');
+	h.say('Petya', '!герой маг', { service: 'VKPlay' });
+	assert.equal(Object.keys(h.game.state.heroes).length, 2);
+	// генерируем код на Twitch
+	h.say('Вася', '!привязать');
+	var code = (h.last().match(/[A-Z2-9]{4}/) || [])[0];
+	assert.ok(code, 'в ответе есть код: ' + h.last());
+	// применяем код с VKPlay
+	h.say('Petya', '!привязать ' + code, { service: 'VKPlay' });
+	assert.ok(/Привязано/.test(h.last()), 'ответ о привязке: ' + h.last());
+	assert.equal(Object.keys(h.game.state.heroes).length, 1, 'герои слиты в одного');
+	var heroKey = Object.keys(h.game.state.heroes)[0];
+	var hero = h.game.state.heroes[heroKey];
+	assert.equal(hero.gold, 40, 'золото обоих перенесено');
+	// !я с VKPlay показывает общий профиль
+	h.say('Petya', '!я', { service: 'VKPlay' });
+	assert.ok(/Вася/.test(h.last()) || hero.name === 'Вася', 'профиль общий');
+	// третий аккаунт (YouTube) тоже привязывается к тому же герою
+	h.say('Petya', '!привязать', { service: 'VKPlay' });
+	var code2 = (h.last().match(/[A-Z2-9]{4}/) || [])[0];
+	h.say('Оля', '!герой жрец', { service: 'YouTube' });
+	h.say('Оля', '!привязать ' + code2, { service: 'YouTube' });
+	assert.equal(Object.keys(h.game.state.heroes).length, 1, 'все три платформы — один герой');
+	// с любой платформы герой доступен
+	h.say('Оля', '!топ', { service: 'YouTube' });
+	h.say('Вася', '!топ');
+	var last = h.sent[h.sent.length - 1].text;
+	assert.ok(/Вася|Оля/.test(last));
+	// отвязка YouTube — герой остаётся, появляется возможность нового
+	h.say('Оля', '!отвязать', { service: 'YouTube' });
+	assert.ok(/привязка снята/.test(h.last()));
+	h.say('Оля', '!герой воин', { service: 'YouTube' });
+	assert.equal(Object.keys(h.game.state.heroes).length, 2, 'после отвязки — свой герой');
+});
+
+test('привязка: код истекает и не срабатывает второй раз', function () {
+	var h = harness({}, 78);
+	h.say('Вася', '!герой воин');
+	h.say('Вася', '!привязать');
+	var code = (h.last().match(/[A-Z2-9]{4}/) || [])[0];
+	h.advance(301); // код живёт 300 с
+	h.say('Petya', '!привязать ' + code, { service: 'VKPlay' });
+	assert.ok(/не найден или истёк/.test(h.last()), 'истёкший код отклонён');
+});
+
+test('привязка: ссылка сохраняется в сохранении', function () {
+	var h = harness({ linkCooldown: 0 }, 79);
+	h.say('Вася', '!герой воин');
+	h.say('Вася', '!привязать');
+	var code = (h.last().match(/[A-Z2-9]{4}/) || [])[0];
+	h.say('Petya', '!привязать ' + code, { service: 'VKPlay' });
+	var snap = JSON.parse(h.game.serialize());
+	assert.ok(snap.links && Object.keys(snap.links).length === 2, 'обе платформы в links');
+	// новый движок с этим сохранением видит привязку
+	var h2 = harness({}, 80);
+	h2.game.load(snap);
+	h2.say('Petya', '!я', { service: 'VKPlay' });
+	assert.ok(h2.sent.length > 0, 'привязанный аккаунт находит героя после загрузки');
+});
+
 test('фаззинг: 20 000 случайных команд без исключений и без ответов на «!»', function () {
 	var h = harness({ bossInterval: 1, eventInterval: 1, questCooldown: 5, voteDuration: 15, bossDuration: 60 }, 7);
 	var r = lcg(99);

@@ -42,6 +42,7 @@
 		['donationDamage', 'Урон по боссу за 1 ед. доната', 'number'],
 		['bossOnDonation', 'Донат, призывающий босса (0 — выкл.)', 'number'],
 		['startGold', 'Стартовое золото', 'number'],
+		['allowLink', 'Привязка героя между платформами (!привязать)', 'bool'],
 		['side', 'Панель', 'select', [['right', 'справа'], ['left', 'слева']]],
 		['theme', 'Тема оформления', 'select', THEMES],
 		['scale', 'Масштаб панели', 'number'],
