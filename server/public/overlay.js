@@ -99,16 +99,24 @@ function effBase() {
 	return width;
 }
 function applySize() {
+	var w = window.innerWidth, h = window.innerHeight;
+	// широкий источник (ландшафт, например захват сцены 16:9) — раскладываем
+	// модули в две колонки: босс/голосование/ритуал на всю ширину, топ и
+	// летопись рядом. Вертикальный источник — одна колонка по центру.
+	var wide = OV.fit && w >= 1000 && w / Math.max(1, h) >= 1.7;
+	var base = wide ? 1048 : effBase();
 	if (OV.fit) {
-		// подгонка и по ширине, и по высоте: колонка должна целиком влезать в источник.
-		// 720 — условная высота раскладки: топ + летопись + босс умещаются на глазах.
-		scale = Math.max(0.3, Math.min(3, Math.min(window.innerWidth / effBase(), window.innerHeight / 720)));
+		// подгонка и по ширине, и по высоте: всё содержимое должно влезать целиком.
+		// 980 — условная высота полной раскладки (босс + ритуал + топ + летопись + таймеры).
+		scale = Math.max(0.3, Math.min(3, Math.min(w / base, h / (wide ? 950 : 980))));
 	} else scale = OV.scale;
+	stage.classList.toggle('wide', wide);
+	stage.style.width = (wide ? 1048 : width) + 'px';
 	stage.style.transform = 'scale(' + scale + ')';
-	stage.style.height = (window.innerHeight / scale) + 'px';
+	stage.style.height = (h / scale) + 'px';
 	stage.style.overflow = 'hidden';
 	// колонка по центру, если источник шире макета
-	stage.style.marginLeft = Math.max(0, (window.innerWidth - width * scale) / 2) + 'px';
+	stage.style.marginLeft = Math.max(0, (w - (wide ? 1048 : width) * scale) / 2) + 'px';
 }
 window.addEventListener('resize', applySize);
 applyOV();

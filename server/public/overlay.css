@@ -30,6 +30,11 @@ body[data-font="system"]  { --font-title: system-ui, -apple-system, 'Segoe UI', 
 
 .stage { width: 560px; padding: 12px; display: flex; flex-direction: column; gap: 12px; transform-origin: top left; }
 
+/* широкий источник: две колонки — топ и летопись рядом, крупные блоки на всю ширину */
+.stage.wide { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
+.stage.wide > .card, .stage.wide > .buffs, .stage.wide > .idle, .stage.wide > .empty-note { grid-column: 1 / -1; }
+.stage.wide > #top-card, .stage.wide > #feed-card { grid-column: auto / span 1; }
+
 .card {
   padding: 16px 18px; border-radius: 16px;
   background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0) 40%), var(--bg);
