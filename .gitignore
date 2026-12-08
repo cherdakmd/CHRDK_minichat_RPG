@@ -1,1 +1,17 @@
+# Сборка релиза
+dist/
+
+# Локальные данные сервера Chat RPG
+saves/
+
+# Зависимости тестов
 node_modules/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Редакторы
+.idea/
+.vscode/
+*.swp
