@@ -1549,6 +1549,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.6.0-rc12',
+		version: '1.6.0',
 	};
 }));

@@ -659,3 +659,11 @@
   (pv-ov/pv-boss/pv-refresh), тест-сцены copyOverlayUrl('demo-ov'|'demo-boss').
 /Boss: bb-quote (5 с), win-баннер с топ-3 от v.victory, демо ?demo=1, спрайт data-fb.
 Сервер: SERVER_DEFAULTS.overlayParticles (''), ovInfo.particles (whitelist).
+
+### 12.11 Стабильный релиз v1.6.0
+- Пользователь после живого теста rc12: «давай релиз». Версия 1.6.0-rc12 → 1.6.0.
+- release-notes.md остаётся единым описанием для релиза (список «Что внутри»
+  накопил все фичи 1.6.x цикла). README roadmap: спрайты/анимация/реплики и
+  тест-сцена/предпросмотр отмечены [x]; живая проверка MiniChat осталась [ ].
+- Тег v1.6.0 → workflow: тег без '-rc' → prerelease=false, make_latest=true —
+  Latest переезжает с v1.5.1 на v1.6.0 автоматически (фикс из rc11).
