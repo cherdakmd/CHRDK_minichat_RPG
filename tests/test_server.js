@@ -411,8 +411,24 @@ function say(app, name, text, service, roles) {
 		var missing = Object.keys(ids).filter(function (id) { return html.indexOf('id="' + id + '"') < 0; });
 		assert.deepEqual(missing, [], 'нет таких ID в разметке: ' + missing.join(', '));
 		// ключевые элементы управления живы
-		['demo-toggle', 'raid-pick', 'raid-random', 'overlay-copy', 'overlay-modules', 'ov-fit', 'ov-sound']
+		['demo-toggle', 'raid-pick', 'raid-random', 'overlay-copy', 'boss-copy', 'overlay-modules', 'ov-fit', 'ov-sound']
 			.forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') >= 0, 'ID ' + id + ' на месте'); });
+	});
+
+	await test('босс-оверлей /boss отдаётся со шкалой и эффектами', async function () {
+		var app5 = await startApp(tmpDir());
+		try {
+			var r = await fetch(app5.base + '/boss');
+			assert.equal(r.status, 200);
+			var t = await r.text();
+			assert.ok(t.indexOf('bb-fill') >= 0 && t.indexOf('combo') >= 0, 'шкала и серия в разметке');
+			var js = await (await fetch(app5.base + '/boss.js')).text();
+			assert.ok(js.indexOf('spark') >= 0 && js.indexOf('confettiBurst') >= 0, 'эффекты в boss.js');
+			var css = await (await fetch(app5.base + '/boss.css')).text();
+			assert.ok(css.indexOf('bb-ghost') >= 0 && css.indexOf('shake') >= 0, 'ghost-полоса и тряска в CSS');
+		} finally {
+			await new Promise(function (res) { app5.close(); setTimeout(res, 50); });
+		}
 	});
 
 	if (failures) {

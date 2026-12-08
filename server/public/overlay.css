@@ -223,6 +223,26 @@ body[data-font="system"]  { --font-title: system-ui, -apple-system, 'Segoe UI', 
   15% { opacity: 1; transform: translateY(0) scale(1.15); }
   100% { opacity: 0; transform: translateY(-52px) scale(1); }
 }
+
+/* искры вокруг цифр урона */
+.spark {
+  position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%;
+  background: #FFD34D; box-shadow: 0 0 10px #FFD34D; pointer-events: none; z-index: 94;
+  animation: spark-fly .55s ease-out forwards;
+}
+@keyframes spark-fly {
+  from { transform: rotate(var(--ang)) translateX(0); opacity: 1; }
+  to { transform: rotate(var(--ang)) translateX(var(--dist, 40px)); opacity: 0; }
+}
+
+/* тряска макета на крите */
+.stage.shake { animation: stage-shake .35s linear; }
+@keyframes stage-shake {
+  10% { transform: translate(-7px, 4px) scale(var(--stage-scale, 1)); }
+  30% { transform: translate(6px, -3px) scale(var(--stage-scale, 1)); }
+  55% { transform: translate(-4px, 2px) scale(var(--stage-scale, 1)); }
+  80% { transform: translate(3px, -1px) scale(var(--stage-scale, 1)); }
+}
 .snowflake {
   position: absolute; top: -22px; color: #EAF6FF; text-shadow: 0 0 6px rgba(190, 227, 255, .8);
   animation: snow-fall linear infinite;

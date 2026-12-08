@@ -334,9 +334,15 @@ function overlayUrl() {
 	return location.origin + '/overlay';
 }
 
+function bossUrl() {
+	return location.origin + '/boss';
+}
+
 function updateOverlayUrl() {
 	var el = $('overlay-url');
 	if (el) el.value = overlayUrl();
+	var bb = $('boss-url');
+	if (bb) bb.value = bossUrl();
 	var warn = $('overlay-warn');
 	if (warn) warn.hidden = OVERLAY_MODULES.some(function (m) {
 		var c = $('ov-hide-' + m[0]);
@@ -354,9 +360,9 @@ function applyOverlayPreset(name) {
 	toast('Ширина «' + w.value + '» — нажми «Сохранить», сцена в OBS обновится сама');
 }
 
-function copyOverlayUrl() {
-	var url = overlayUrl();
-	function done() { toast('Адрес оверлея скопирован — вставь в источник «Браузер»'); }
+function copyOverlayUrl(kind) {
+	var url = kind === 'boss' ? bossUrl() : overlayUrl();
+	function done() { toast((kind === 'boss' ? 'Босс-адрес' : 'Адрес оверлея') + ' скопирован — вставь в источник «Браузер»'); }
 	if (navigator.clipboard && navigator.clipboard.writeText) {
 		navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
 	} else { fallbackCopy(url); done(); }
@@ -527,7 +533,8 @@ document.addEventListener('input', function (e) {
 $('ov-fit').addEventListener('change', updateOverlayUrl);
 $('ov-sound').addEventListener('change', updateOverlayUrl);
 $('overlay-modules').addEventListener('change', updateOverlayUrl);
-$('overlay-copy').addEventListener('click', copyOverlayUrl);
+$('overlay-copy').addEventListener('click', function () { copyOverlayUrl('overlay'); });
+$('boss-copy').addEventListener('click', function () { copyOverlayUrl('boss'); });
 document.addEventListener('click', function (e) {
 	if (e.target.dataset && e.target.dataset.preset) applyOverlayPreset(e.target.dataset.preset);
 });

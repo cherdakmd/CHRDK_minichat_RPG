@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>⚔ Chat RPG — босс на весь экран</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/boss.css">
+<link rel="stylesheet" href="/themes.css">
+</head>
+<body>
+<div id="wrap">
+
+  <!-- шкала босса сверху (в стиле Dark Souls) -->
+  <div id="bar" class="bossbar" hidden>
+    <div class="bb-name"><span id="bb-icon"></span><b id="bb-name"></b></div>
+    <div class="bb-track">
+      <div id="bb-ghost" class="bb-ghost"></div>
+      <div id="bb-fill" class="bb-fill"></div>
+    </div>
+    <div class="bb-info">
+      <span id="bb-hp" class="bb-hp"></span>
+      <span id="bb-state" class="bb-state"></span>
+      <span id="bb-timer" class="bb-timer"></span>
+    </div>
+  </div>
+
+  <!-- счётчик серии ударов -->
+  <div id="combo" class="combo" hidden><b id="combo-n">x3</b><span>СЕРИЯ</span></div>
+
+  <!-- виньетка (ярость / атака босса) -->
+  <div id="vig" class="vig"></div>
+
+  <!-- баннеры исхода -->
+  <div id="win" class="outcome" hidden>🏆 БОСС ПОВЕРЖЕН</div>
+  <div id="lose" class="outcome outcome-lose" hidden>⌛ Босс сбежал</div>
+
+</div>
+<script src="/boss.js"></script>
+</body>
+</html>

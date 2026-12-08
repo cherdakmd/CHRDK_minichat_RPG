@@ -107,13 +107,20 @@
     <details class="acc" open>
       <summary>🖥 Оверлей для OBS<span class="acc-hint">адрес вставляется один раз — остальное обновляется само</span></summary>
       <div class="acc-body">
-        <div class="row">
-          <input class="input" id="overlay-url" readonly style="flex:1">
-          <button id="overlay-copy" class="btn">📋 Скопировать</button>
-        </div>
-        <p class="muted-sm">Ссылка всегда одна и та же — копировать нужно только при первом добавлении
-        источника. Ручные параметры URL (?theme=…, ?size=…, ?hide=…) по-прежнему работают
-        и имеют приоритет над настройками здесь.</p>
+      <div class="row">
+        <input class="input" id="overlay-url" readonly style="flex:1">
+        <button id="overlay-copy" class="btn">📋 Скопировать</button>
+      </div>
+      <p class="muted-sm" style="margin:8px 0 4px"><b>Второй источник — босс на весь экран:</b>
+      шкала босса сверху, цифры урона летают по всему экрану как в играх, искры, тряска,
+      счётчик серий, баннер победы. Тема — общая с оверлеем.</p>
+      <div class="row">
+        <input class="input" id="boss-url" readonly value="/boss — полный адрес ниже" style="flex:1">
+        <button id="boss-copy" class="btn btn-ghost">🎯 Скопировать босс-адрес</button>
+      </div>
+      <p class="muted-sm">Ссылки всегда одни и те же — копировать нужно только при первом добавлении
+      источников. Ручные параметры URL (?theme=…, ?size=…, ?hide=…) по-прежнему работают
+      и имеют приоритет над настройками здесь.</p>
 
         <details class="acc acc-sub">
           <summary>Вид и шрифт</summary>
