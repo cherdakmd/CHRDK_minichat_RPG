@@ -371,12 +371,13 @@ function say(app, name, text, service, roles) {
 		}
 	});
 
-	await test('настройки оверлея хранятся и отдаются (тема, масштаб, автоподгонка, звук)', async function () {
+	await test('настройки оверлея хранятся и отдаются (тема, шрифт, размеры, модули)', async function () {
 		var dir4 = tmpDir();
 		var app4 = await startApp(dir4);
 		try {
 			await post(app4.base + '/api/cmd', { type: 'settings', server: {
 				overlayTheme: 'winter', overlayScale: 1.3, overlayWidth: 700, overlayFit: true, overlaySound: false,
+				overlayFont: 'verdana', overlaySize: 120, overlayToastSize: 130, overlayToastTime: 8, overlayHide: 'feed,idle',
 			} });
 			var st = await get(app4.base + '/api/state');
 			var ov = st.settings.server;
@@ -385,8 +386,14 @@ function say(app, name, text, service, roles) {
 			assert.equal(ov.overlayWidth, 700);
 			assert.equal(ov.overlayFit, true);
 			assert.equal(ov.overlaySound, false);
+			assert.equal(ov.overlayFont, 'verdana', 'шрифт оверлея');
+			assert.equal(ov.overlaySize, 120, 'размер текста %');
+			assert.equal(ov.overlayToastSize, 130, 'размер всплывашек %');
+			assert.equal(ov.overlayToastTime, 8, 'время всплывашки');
+			assert.equal(ov.overlayHide, 'feed,idle', 'скрытые модули');
 			var saved = JSON.parse(fs.readFileSync(path.join(dir4, 'config.json'), 'utf8'));
 			assert.equal(saved.server.overlayTheme, 'winter', 'настройки оверлея в config.json');
+			assert.equal(saved.server.overlayHide, 'feed,idle');
 		} finally {
 			await new Promise(function (r) { app4.close(); setTimeout(r, 50); });
 		}

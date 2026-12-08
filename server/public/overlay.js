@@ -27,12 +27,43 @@ var scale = Math.min(3, Math.max(0.3, parseFloat(qs.get('scale')) || 1));
 var width = Math.min(1100, Math.max(260, parseInt(qs.get('w'), 10) || 560));
 var FIT = qs.get('fit') === '1';
 var stage = $('stage');
+
+/* модульность: какие блоки показывать (?hide=boss,vote,ritual,buffs,top,feed,idle,count) */
+var VIS = { boss: true, vote: true, ritual: true, buffs: true, top: true, feed: true, idle: true, count: true };
+(qs.get('hide') || '').split(',').forEach(function (k) {
+	if (k && k in VIS) VIS[k] = false;
+});
+if (!VIS.top) $('top-card').hidden = true;
+if (!VIS.feed) $('feed-card').hidden = true;
+
+/* шрифт (?font=game|pixel|arial|verdana|system) */
+var FONTS = ['game', 'pixel', 'arial', 'verdana', 'system'];
+var font = qs.get('font');
+if (FONTS.indexOf(font) >= 0 && font !== 'game') document.body.dataset.font = font;
+
+/* размер текста (?size=1.2 → 120%: растёт всё от корня rem) */
+var sizeK = Math.min(1.9, Math.max(0.6, parseFloat(qs.get('size')) || 1));
+if (sizeK !== 1) document.documentElement.style.fontSize = Math.round(19 * sizeK) + 'px';
+
+/* размер всплывашек (?tsize=1.3) и их время жизни (?toast=8 сек) */
+var toastK = Math.min(2, Math.max(0.6, parseFloat(qs.get('tsize')) || 1));
+if (toastK !== 1) $('toasts').style.setProperty('--toast-scale', toastK);
+var toastLife = Math.min(30, Math.max(2, parseFloat(qs.get('toast')) || 5));
+if (toastLife !== 5) $('toasts').style.setProperty('--toast-life', toastLife + 's');
+
 stage.style.width = width + 'px';
 
 // ?fit=1 — подгонка под размер источника OBS: ширина макета всегда 560,
 // масштаб считается из реальной ширины окна и обновляется при resize.
+// Телефон/узкий источник: база сужается до 420/360 — текст остаётся крупным.
+function effBase() {
+	var w = window.innerWidth;
+	if (w < 380) return Math.min(width, 360);
+	if (w < 520) return Math.min(width, 420);
+	return width;
+}
 function applySize() {
-	if (FIT) scale = Math.max(0.3, Math.min(3, window.innerWidth / width));
+	if (FIT) scale = Math.max(0.3, Math.min(3, window.innerWidth / effBase()));
 	stage.style.transform = 'scale(' + scale + ')';
 	stage.style.height = (window.innerHeight / scale) + 'px';
 	stage.style.overflow = 'hidden';
@@ -79,7 +110,7 @@ function buffsHtml(buffs) {
 
 function renderRitual(v) {
 	var r = v.ritual, el = $('ritual');
-	var show = !!(r && r.count > 0);
+	var show = !!(r && r.count > 0) && VIS.ritual;
 	el.hidden = !show;
 	if (!show) return;
 	el.classList.toggle('hot', r.pct >= 0.75); // разгорается — вот-вот босс
@@ -105,21 +136,22 @@ function feedHtml(feed) {
 }
 
 function render(v) {
-	$('boss').hidden = !v.boss;
-	if (v.boss) $('boss').innerHTML = bossHtml(v.boss);
-	$('vote').hidden = !v.vote;
-	if (v.vote) $('vote').innerHTML = voteHtml(v.vote);
+	$('boss').hidden = !v.boss || !VIS.boss;
+	if (v.boss && VIS.boss) $('boss').innerHTML = bossHtml(v.boss);
+	$('vote').hidden = !v.vote || !VIS.vote;
+	if (v.vote && VIS.vote) $('vote').innerHTML = voteHtml(v.vote);
 	var buffs = v.buffs || [];
-	$('buffs').hidden = !buffs.length;
-	if (buffs.length) $('buffs').innerHTML = buffsHtml(buffs);
+	$('buffs').hidden = !buffs.length || !VIS.buffs;
+	if (buffs.length && VIS.buffs) $('buffs').innerHTML = buffsHtml(buffs);
 	var count = $('top-count');
-	if (count) count.textContent = v.heroCount ? '⚔ героев: ' + v.heroCount + ' · в строю: ' + (v.active || 0) : '';
+	if (count) count.textContent = (VIS.count && v.heroCount) ? '⚔ героев: ' + v.heroCount + ' · в строю: ' + (v.active || 0) : '';
 	$('top').innerHTML = topHtml(v.top || []);
-	$('feed').innerHTML = feedHtml(v.feed);
+	$('feed-list').innerHTML = feedHtml(v.feed);
 	renderRitual(v);
 
 	var strip = $('idle-strip');
-	if (v.paused) {
+	if (!VIS.idle) { strip.hidden = true; }
+	else if (v.paused) {
 		strip.hidden = false;
 		strip.innerHTML = '<span class="paused">⏸ Игра на паузе</span>';
 	} else if (v.nextBossIn != null && !v.boss) {
@@ -194,7 +226,7 @@ function showToast(ev) {
 		'<span class="t-body"><span class="t-title">' + esc(ev.title || '') + '</span>' +
 		'<span class="t-text">' + esc(ev.text || '') + '</span></span>';
 	box.appendChild(el);
-	setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 5400);
+	setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, (toastLife + 0.6) * 1000);
 	if (st.flash) {
 		var fx = $('fx');
 		fx.style.setProperty('--fx-c', st.flash);

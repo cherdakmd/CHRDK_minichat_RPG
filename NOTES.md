@@ -457,3 +457,31 @@
   (определён выше), ?sound=0 по-прежнему глушит всё.
 - docs/theme-winter.svg генерится из theme-neon.svg заменой палитры (python),
   снежинки — <text>❄.
+
+## 12. Модульный оверлей: шрифт, размеры, блоки, телефон (v1.6.0-rc2)
+
+- **Rem-типографика**: html font-size 19px — корень; все шрифты CSS переведены в
+  rem (px/19). Параметр `?size=1.2` ставит html style font-size 22.8px — крупнеет
+  ВСЁ (текст, заголовки, всплывашки-rem-часть).
+- **Шрифт (?font=)**: game (Kurale+Inter, по умолчанию) | pixel (Pixelify Sans из
+  fonts.css) | arial | verdana (крупный — рекомендован для телефона) | system.
+  Реализация body[data-font="…"] в overlay.css.
+- **Всплывашки**: `?tsize=1.3` → CSS-переменная --toast-scale на #toasts
+  (ико/заголовок/текст через calc(rem * var)); `?toast=8` → --toast-life (все
+  toast-out анимации используют var, JS-таймер удаления (toastLife+0.6)*1000).
+- **Модули (?hide=)**: boss,vote,ritual,buffs,top,feed,idle,count → карта VIS в
+  overlay.js; top-card/feed-card получили id (списки внутри — #top, #feed-list —
+  переименование feed→feed-list, чтобы id карточки и списка не дублировались).
+  render() уважает VIS (не пишет innerHTML в скрытое и не перебивает hidden).
+- **Телефон**: viewport meta width=device-width (без него мобильные браузеры
+  рендерили desktop 980px → fit 1.75 → крошечный физический текст); авто-сужение
+  базы при fit: innerWidth<520 → база min(настройка, 420), <380 → 360. Пресеты в
+  пульте: Телефон 380 / Вертикаль 560 / Широкий 700.
+- **SERVER_DEFAULTS** +4: overlayFont (game), overlaySize (100 %), overlayToastSize
+  (100 %), overlayToastTime (5 с), overlayHide (''). Пульт: OVERLAY_FIELDS + select
+  шрифта и 3 числа, блок «Показывать блоки» (8 чекбоксов, ov-hide-*), пресеты
+  (data-preset), URL пересобирается живьём из инпутов (ovVal, не из сохранённого S).
+- overlayUrl() читает живые значения инпутов — URL обновляется до «Сохранить»;
+  hide собирается из чекбоксов (checked = показывать).
+- Тесты сервера: +поля overlayFont/Size/ToastSize/ToastTime/Hide в тест настроек.
+  Версия 1.6.0-rc2 (по договорённости — только пререлизы до боевой проверки).

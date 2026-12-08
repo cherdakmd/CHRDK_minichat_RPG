@@ -40,6 +40,11 @@ var SERVER_DEFAULTS = {
 	overlayWidth: 560,     // ширина макета (?w=), если выключена автоподгонка
 	overlayFit: true,      // автоподгонка под размер источника (?fit=1)
 	overlaySound: true,    // звуки событий (иначе ?sound=0)
+	overlayFont: 'game',   // game | pixel | arial | verdana | system (?font=)
+	overlaySize: 100,      // размер текста, % (?size=1.2 → 120%)
+	overlayToastSize: 100, // размер всплывашек, % (?tsize=1.3)
+	overlayToastTime: 5,   // секунд до исчезновения всплывашки (?toast=8)
+	overlayHide: '',       // скрытые блоки через запятую: boss,vote,ritual,buffs,top,feed,idle,count (?hide=)
 };
 
 // сервисы, в чат которых писать нельзя (дублирует список моста — для пульта)

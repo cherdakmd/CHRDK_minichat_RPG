@@ -274,6 +274,11 @@ function renderSettings(st, force) {
 	$('set-sendVia').checked = sv.sendVia === 'rest';
 	$('ov-fit').checked = sv.overlayFit !== false;
 	$('ov-sound').checked = sv.overlaySound !== false;
+	var hiddenList = (sv.overlayHide || '').split(',');
+	$('overlay-modules').innerHTML = OVERLAY_MODULES.map(function (m) {
+		return '<label class="check check-inline"><input type="checkbox" id="ov-hide-' + m[0] + '"' +
+			(hiddenList.indexOf(m[0]) < 0 ? ' checked' : '') + '> ' + m[1] + '</label>';
+	}).join('');
 	$('backups-note').textContent = 'Копий прогресса: ' + (st.backups.length || 0) +
 		(st.backups.length ? ' (последняя: ' + st.backups[0] + ')' : '');
 	updateOverlayUrl();
@@ -285,21 +290,60 @@ var OVERLAY_FIELDS = [
 		['classic', 'Классика'], ['pixel', 'Пиксель'], ['neon', 'Неон'],
 		['parchment', 'Пергамент'], ['terminal', 'Терминал'], ['winter', 'Зима ❄'],
 	]],
-	['overlayScale', 'Масштаб текста (?scale=), если без автоподгонки'],
+	['overlayFont', 'Шрифт', 'select', [
+		['game', 'Игра (Kurale + Inter)'], ['pixel', 'Пиксель (Pixelify Sans)'],
+		['arial', 'Arial — компактный'], ['verdana', 'Verdana — крупный, для телефона'],
+		['system', 'Системный'],
+	]],
+	['overlaySize', 'Размер текста, % (100 = как есть, 120 — крупнее)'],
+	['overlayToastSize', 'Размер всплывашек, %'],
+	['overlayToastTime', 'Всплывашка висит, секунд'],
+	['overlayScale', 'Масштаб (?scale=), если без автоподгонки'],
 	['overlayWidth', 'Ширина макета (?w=), если без автоподгонки'],
 ];
+var OVERLAY_MODULES = [
+	['boss', 'Босс'], ['vote', 'Голосование'], ['ritual', 'Ритуал'],
+	['buffs', 'Баффы'], ['top', 'Топ героев'], ['feed', 'Летопись'],
+	['idle', 'Таймеры'], ['count', 'Счётчик героев'],
+];
+
+// живое значение из инпута (пусть URL пересобирается до «Сохранить»)
+function ovVal(key, def) {
+	var el = document.querySelector('[data-set="server:' + key + '"]');
+	if (!el) return def;
+	var n = Number(el.value);
+	return (el.value !== '' && !isNaN(n)) ? n : def;
+}
+
+function overlayHideList() {
+	var hidden = OVERLAY_MODULES.filter(function (m) {
+		var el = $('ov-hide-' + m[0]);
+		return el && el.checked;
+	}).map(function (m) { return m[0]; });
+	return hidden.join(',');
+}
 
 function overlayUrl() {
 	var p = [], sv = S && S.settings ? S.settings.server : {};
 	var fit = $('ov-fit') ? $('ov-fit').checked : (sv.overlayFit !== false);
 	var sound = $('ov-sound') ? $('ov-sound').checked : (sv.overlaySound !== false);
-	var theme = sv.overlayTheme || 'classic';
+	var theme = ovVal('overlayTheme', sv.overlayTheme || 'classic');
+	var font = ovVal('overlayFont', sv.overlayFont || 'game');
+	var size = ovVal('overlaySize', 100);
+	var tsize = ovVal('overlayToastSize', 100);
+	var ttime = ovVal('overlayToastTime', 5);
 	if (theme && theme !== 'classic') p.push('theme=' + encodeURIComponent(theme));
+	if (font && font !== 'game') p.push('font=' + encodeURIComponent(font));
+	if (size !== 100) p.push('size=' + (size / 100));
+	if (tsize !== 100) p.push('tsize=' + (tsize / 100));
+	if (ttime !== 5) p.push('toast=' + ttime);
+	var hide = overlayHideList();
+	if (hide) p.push('hide=' + hide);
 	if (fit) {
 		p.push('fit=1');
 	} else {
-		var sc = Number(sv.overlayScale) || 1;
-		var w = Number(sv.overlayWidth) || 560;
+		var sc = ovVal('overlayScale', 1) || 1;
+		var w = ovVal('overlayWidth', 560) || 560;
 		if (sc !== 1) p.push('scale=' + sc);
 		if (w !== 560) p.push('w=' + w);
 	}
@@ -310,6 +354,15 @@ function overlayUrl() {
 function updateOverlayUrl() {
 	var el = $('overlay-url');
 	if (el) el.value = overlayUrl();
+}
+
+function applyOverlayPreset(name) {
+	var fit = $('ov-fit');
+	var w = document.querySelector('[data-set="server:overlayWidth"]');
+	if (name === 'phone' && w && fit) { w.value = 380; fit.checked = true; }
+	if (name === 'vertical' && w && fit) { w.value = 560; fit.checked = true; }
+	if (name === 'wide' && w && fit) { w.value = 700; fit.checked = true; }
+	updateOverlayUrl();
 }
 
 function copyOverlayUrl() {
@@ -341,7 +394,8 @@ function saveSettings() {
 			if (parts[1] === 'tag' && v === '') body.game.tag = '';
 		} else {
 			var num = Number(v);
-			var isNum = ['mcPort', 'sendInterval', 'maxLen', 'rateLimitPerMin', 'overlayScale', 'overlayWidth'].indexOf(parts[1]) >= 0;
+			var isNum = ['mcPort', 'sendInterval', 'maxLen', 'rateLimitPerMin', 'overlayScale', 'overlayWidth',
+				'overlaySize', 'overlayToastSize', 'overlayToastTime'].indexOf(parts[1]) >= 0;
 			body.server[parts[1]] = (isNum && v !== '' && !isNaN(num)) ? num : v;
 		}
 	});
@@ -349,6 +403,7 @@ function saveSettings() {
 	body.server.sendVia = $('set-sendVia').checked ? 'rest' : 'ws';
 	body.server.overlayFit = $('ov-fit').checked;
 	body.server.overlaySound = $('ov-sound').checked;
+	body.server.overlayHide = overlayHideList();
 	return cmd(body).then(function () {
 		settingsShown = false;
 		toast('Настройки сохранены');
@@ -457,7 +512,11 @@ $('settings-save').addEventListener('click', saveSettings);
 $('ov-fit').addEventListener('change', updateOverlayUrl);
 $('ov-sound').addEventListener('change', updateOverlayUrl);
 $('overlay-settings').addEventListener('input', updateOverlayUrl);
+$('overlay-modules').addEventListener('change', updateOverlayUrl);
 $('overlay-copy').addEventListener('click', copyOverlayUrl);
+document.addEventListener('click', function (e) {
+	if (e.target.dataset && e.target.dataset.preset) applyOverlayPreset(e.target.dataset.preset);
+});
 $('demo-toggle').addEventListener('click', function () {
 	if (!S) return;
 	cmd({ type: 'demo', value: !S.demo }).then(function (r) {
