@@ -109,6 +109,7 @@ function hitFlash() {
 var curVictory = null, lastQuoteTs = 0;
 function outcome(win) {
 	var el = win ? $('win') : $('lose');
+	if (win) el.style.color = (curVictory && curVictory.aura) || '#FFD34D'; // баннер в цвете ауры босса
 	if (win && curVictory && curVictory.top && curVictory.top.length) {
 		el.innerHTML = '🏆 БОСС ПОВЕРЖЕН<div class="win-top">' + curVictory.top.map(function (x, i) {
 			return '<div>' + (['🥇', '🥈', '🥉'][i] || '') + ' ' + esc(x.name) + ' — ' + x.dmg + ' урона' + '</div>';
@@ -235,7 +236,15 @@ if (DEMO) runDemo(); else connect();
 /* 🕹 тест-сцена (?demo=1): синтетический бой — цифры, криты, ярость,
    реплики, серия, конфетти и карточка победы без реального чата */
 function runDemo() {
-	var BOSSES = [['goblin', 'Король гоблинов', '👺'], ['troll', 'Тролль-великан', '🧌'], ['lich', 'Лич-властелин', '💀'], ['dragon', 'Древний дракон', '🐉']];
+	var BOSSES = [
+		['goblin', 'Король гоблинов', '👺', '#E8C26A'], ['spider', 'Королева пауков', '🕷', '#B967FF'],
+		['alchemist', 'Гоблин-алхимик', '🧪', '#7CFF6B'], ['troll', 'Тролль-великан', '🧌', '#8FA6C4'],
+		['pirate', 'Пиратский капитан', '🦜', '#4AC4B8'], ['deathknight', 'Рыцарь смерти', '☠', '#6E7F96'],
+		['lich', 'Лич-властелин', '💀', '#7FE3B0'], ['witch', 'Ведьма болот', '🦇', '#9CB878'],
+		['kraken', 'Кракен', '🐙', '#6E4A9E'], ['elemental', 'Огненный элементаль', '🔥', '#FF9F43'],
+		['giant', 'Ледяной великан', '🧊', '#6FB4DC'], ['minotaur', 'Минотавр', '🐂', '#C9814A'],
+		['demon', 'Демон Бездны', '😈', '#FF6B4A'], ['dragon', 'Древний дракон', '🐉', '#FFD34D'],
+	];
 	var HEROES = ['Артёмка', 'Магнус', 'Лучница Лена', 'Святой Марк', 'Грымзик'];
 	var RAGE = ['ЭТО НЕЕЕВОЗМОЖНО! ГОРИ ВСЁ!', 'БЕЗДНА ГЛОТАЕТ ВАС ПЕРВОЙ!', 'ХОЛОД ПРИДЁТ ЗА ВАМИ!'];
 	var DEATH = ['Дракон не умирает… он уходит…', 'Это… не конец…'];
@@ -260,7 +269,7 @@ function runDemo() {
 			heroes.forEach(function (h) { h.hp = Math.min(h.maxHp, h.hp + 2); });
 			if (boss.hp <= 0) {
 				var top = HEROES.map(function (n) { return { name: n, dmg: 200 + Math.round(Math.random() * 500) }; }).sort(function (a, b2) { return b2.dmg - a.dmg; }).slice(0, 3);
-				victory = { id: boss.id, name: boss.name, icon: boss.icon, mvp: top[0].name, ts: t, top: top };
+				victory = { id: boss.id, name: boss.name, icon: boss.icon, mvp: top[0].name, ts: t, top: top, aura: boss.aura };
 				evs.push({ type: 'boss_kill', ts: t });
 				boss = null; idle = 6;
 			}
@@ -268,7 +277,7 @@ function runDemo() {
 			idle--;
 		} else {
 			var bd = BOSSES[Math.floor(Math.random() * BOSSES.length)];
-			boss = { id: bd[0], name: bd[1], icon: bd[2], hp: 1200, maxHp: 1200, pct: 1, left: 240, hits: [], raged: false, quote: null };
+			boss = { id: bd[0], name: bd[1], icon: bd[2], aura: bd[3], hp: 1200, maxHp: 1200, pct: 1, left: 240, hits: [], raged: false, quote: null };
 			heroes.forEach(function (h) { h.hp = h.maxHp; });
 			victory = null;
 		}
