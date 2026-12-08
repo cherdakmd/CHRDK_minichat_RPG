@@ -772,4 +772,13 @@ test('🏆 сезон: сброс недели с наградами', function 
 	assert.strictEqual(Object.keys(h.game.state.season.pts).length, 0, 'очки обнулены');
 });
 
+test('диагностика: onMessage возвращает вердикты', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	h.say('Max', '!герой');
+	assert.strictEqual(h.game.onMessage({ service: 'Twitch', userId: 'x', name: 'Max', text: 'привет' }), 'plain', 'обычный текст');
+	assert.strictEqual(h.game.onMessage({ service: 'Twitch', userId: 'x', name: 'Max', text: '!абракадабра' }), 'not-cmd', 'неизвестная команда');
+	assert.strictEqual(h.game.onMessage({ service: 'Twitch', userId: 'x', name: 'Max', text: '!удар' }), 'ok', 'команда исполнена');
+	assert.strictEqual(h.game.onMessage({ service: 'Twitch', userId: 'x', name: 'Max', text: '' }), 'empty', 'пусто');
+});
+
 console.log('\nВсе тесты пройдены');

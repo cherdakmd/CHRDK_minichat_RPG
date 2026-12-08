@@ -26,14 +26,16 @@
 	// текст сообщения из MessageKit (Text/Mention/URL), смайлики пропускаются
 	function messageText(d) {
 		if (Array.isArray(d.MessageKit) && d.MessageKit.length) {
-			return d.MessageKit.map(function (p) {
+			var s = d.MessageKit.map(function (p) {
 				var t = lower(p && p.Type);
 				if (t === 'text' || t === 'mention' || t === 'url' || t === 'unknown')
 					return (p.Data && p.Data.Text) || p.Text || '';
 				return ' ';
 			}).join('').replace(/\s+/g, ' ').trim();
+			if (s) return s; // MessageKit разобрался — ок
 		}
-		return String(d.Message || d.Text || '').trim();
+		// запасные пути: у части сборок MiniChat текст лежит не в MessageKit
+		return String(d.Message || d.Text || (d.Data && d.Data.Text) || '').trim();
 	}
 
 	// ищем сумму доната в известных местах (структура зависит от площадки)
@@ -141,6 +143,11 @@
 			var service = d.Service || 'Unknown';
 			if (NO_CHAT.indexOf(lower(service)) < 0) this.services[service] = Date.now();
 			var text = messageText(d);
+			if (this.opts.onDiag) this.opts.onDiag({
+				kind: text ? 'message' : 'no-text',
+				service: service, name: d.UserName || 'Аноним', text: text,
+				keys: Object.keys(d || {}).join(','),
+			});
 			if (!text) return;
 			this.opts.onMessage && this.opts.onMessage({
 				service: service,

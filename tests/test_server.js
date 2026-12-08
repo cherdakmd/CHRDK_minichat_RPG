@@ -427,6 +427,22 @@ function say(app, name, text, service, roles) {
 		}
 	});
 
+	await test('диагностика связи: diagTest, счётчики и журнал в состоянии', async function () {
+		var app7 = await startApp(tmpDir());
+		try {
+			var r = await post(app7.base + '/api/cmd', { type: 'diagTest' });
+			assert.equal(r.ok, true, 'diagTest отвечает');
+			assert.equal(r.verdict, 'ok', 'тестовое !рпг исполнено');
+			var st = await get(app7.base + '/api/state');
+			assert.ok(st.diag && st.diag.msg >= 1, 'счётчик принятых растёт');
+			assert.ok(st.diag.cmd >= 1, 'команда засчитана');
+			assert.ok(Array.isArray(st.diagLog) && st.diagLog.length >= 1, 'журнал вердиктов пишется');
+			assert.equal(st.diagLog[0].verdict, 'ok', 'последний вердикт — ok');
+		} finally {
+			await new Promise(function (r2) { app7.close(); setTimeout(r2, 50); });
+		}
+	});
+
 	await test('пульт: все ID из panel.js существуют в panel.html (защита от «мёртвых» кнопок)', async function () {
 		var js = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.js'), 'utf8');
 		var html = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.html'), 'utf8');

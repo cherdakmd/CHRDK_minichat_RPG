@@ -484,7 +484,55 @@ function render(st, force) {
 	renderHelp(st, force);
 	renderCbSprites(st);
 	renderCustomBosses(st);
+	renderDiag(st, force);
 }
+
+/* ------------------------------------------------------------ 📢 диагностика связи */
+var DIAG_LABELS = {
+	ok: ['команда ✓', 'd-ok'], 'not-cmd': ['не команда', 'd-warn'], plain: ['без «!»', 'd-dim'],
+	echo: ['эхо бота', 'd-dim'], paused: ['⏸ пауза', 'd-warn'], vote: ['голос', 'd-dim'],
+	'no-text': ['⚠ без текста', 'd-bad'], empty: ['пусто', 'd-dim'],
+};
+var lastDiagKey = '';
+function renderDiag(st, force) {
+	var d = st.diag || {}, log = st.diagLog || [];
+	var key = d.msg + '|' + JSON.stringify(log);
+	if (!force && key === lastDiagKey) return;
+	lastDiagKey = key;
+	var counters = [
+		['принято', d.msg || 0, 'd-ok'], ['команд', d.cmd || 0, 'd-ok'],
+		['не команд', d.notCmd || 0, d.notCmd ? 'd-warn' : ''],
+		['без «!»', d.plain || 0, ''], ['эхо', d.echo || 0, ''],
+		['на паузе', d.paused || 0, d.paused ? 'd-warn' : ''],
+		['голосов', d.vote || 0, ''], ['донатов', d.donations || 0, ''],
+		['без текста', d.noText || 0, d.noText ? 'd-bad' : ''],
+	];
+	var ce = $('diag-counters');
+	if (ce) ce.innerHTML = counters.map(function (c) {
+		return '<span class="diag-chip ' + c[2] + '"><b>' + c[1] + '</b> ' + c[0] + '</span>';
+	}).join('');
+	var hint = $('diag-hint');
+	if (hint) {
+		if (!d.msg) hint.innerHTML = '⚠ Сообщения вообще не приходят — проверь, что MiniChat запущен и в нём включён интеграция WebSocket (порт ' + (S && S.settings && S.settings.server.mcPort || 4848) + ').';
+		else if (d.noText && !d.cmd) hint.innerHTML = '⚠ Сообщения приходят <b>без текста</b> — мост не смог разобрать MessageKit. Пришли список полей из журнала ниже в issue.';
+		else if (!d.cmd && d.paused) hint.innerHTML = '⏸ Игра на паузе — команды глотаются. Нажми «▶ Старт» сверху.';
+		else if (!d.cmd && d.notCmd) hint.innerHTML = 'Команды не распознаны — проверь написание (!герой, !удар). Список команд — во вкладке «?».';
+		else if (d.cmd) hint.innerHTML = '✓ Команды доходят и исполняются. Если ответов в чате не видно — проверь тумблеры ответов выше и «Исходящие» во вкладке «Тест».';
+		else hint.innerHTML = '';
+	}
+	var le = $('diag-log');
+	if (le) le.innerHTML = log.map(function (e) {
+		var l = DIAG_LABELS[e.verdict] || [e.verdict, ''];
+		return '<div class="feed-item"><span class="feed-time">' + timeStr(e.ts) + '</span>[' + esc(e.service) + '] ' +
+			esc(e.name) + ': ' + esc(e.text || '') + ' <span class="' + l[1] + '">' + l[0] + '</span></div>';
+	}).join('') || '<div class="muted-sm">Пока ничего не приходило. Напиши !герой в чат — и здесь появится вердикт.</div>';
+}
+$('diag-test').addEventListener('click', function () {
+	cmd({ type: 'diagTest' }).then(function (r) {
+		if (r && r.ok) toast('Тест ушёл: вердикт «' + (r.verdict || 'ok') + '» — смотри журнал ниже');
+		else toast('Тест не прошёл: ' + (r && r.error || '?'));
+	});
+});
 
 /* ------------------------------------------------------------ конструктор боссов */
 var cbEditId = null, cbSpriteKey = '';
