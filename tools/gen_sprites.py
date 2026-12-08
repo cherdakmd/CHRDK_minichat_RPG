@@ -5,11 +5,8 @@ import io, os
 
 S = 16  # размер сетки
 
-def make(name, pal, rows):
-    assert len(rows) == S, name + ': rows=' + str(len(rows))
-    for i, r in enumerate(rows):
-        assert len(r) == S, '%s row %d len=%d: %r' % (name, i, len(r), r)
-    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" shape-rendering="crispEdges">' % (S, S, S * 8, S * 8)]
+def render_rows(rows, pal):
+    out = []
     used = {}
     for y, row in enumerate(rows):
         for x, ch in enumerate(row):
@@ -18,8 +15,19 @@ def make(name, pal, rows):
             c = pal[ch]
             used[ch] = used.get(ch, 0) + 1
             out.append('<rect x="%d" y="%d" width="1" height="1" fill="%s"/>' % (x, y, c))
-    out.append('</svg>')
-    io.open(os.path.join('server', 'public', 'sprites', name + '.svg'), 'w', encoding='utf-8').write('\n'.join(out))
+    return out, used
+
+def make(name, pal, rows):
+    assert len(rows) == S, name + ': rows=' + str(len(rows))
+    for i, r in enumerate(rows):
+        assert len(r) == S, '%s row %d len=%d: %r' % (name, i, len(r), r)
+    head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" shape-rendering="crispEdges">' % (S, S, S * 8, S * 8)
+    body, used = render_rows(rows, pal)
+    io.open(os.path.join('server', 'public', 'sprites', name + '.svg'), 'w', encoding='utf-8').write('\n'.join([head] + body + ['</svg>']))
+    # кадр B: спрайт «проседает» на 1px (шаг) и моргает глазами (E → пусто)
+    b_rows = ['.' * S] + [r.replace('E', '.') for r in rows[:15]]
+    body_b, _ = render_rows(b_rows, pal)
+    io.open(os.path.join('server', 'public', 'sprites', name + 'b.svg'), 'w', encoding='utf-8').write('\n'.join([head] + body_b + ['</svg>']))
     print(name, 'ok,', len(used), 'цветов')
 
 os.makedirs(os.path.join('server', 'public', 'sprites'), exist_ok=True)

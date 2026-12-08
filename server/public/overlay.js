@@ -25,7 +25,7 @@ var stage = $('stage');
    Параметры URL (?theme=?size=…) — ручной приоритет: они
    перекрывают серверные и не дают им перезаписать себя.
    ============================================================ */
-var OVD = { theme: 'classic', font: 'game', size: 1, tsize: 1, toast: 5, hide: '', fit: true, scale: 1, width: 560, sound: true };
+var OVD = { theme: 'classic', font: 'game', size: 1, tsize: 1, toast: 5, hide: '', fit: true, scale: 1, width: 560, sound: true, particles: '' };
 var OV = {};
 try { OV = JSON.parse(localStorage.getItem('chatrpg.ov') || '{}'); } catch (e) { OV = {}; }
 for (var ok in OVD) if (!(ok in OV) || OV[ok] == null) OV[ok] = OVD[ok];
@@ -81,7 +81,7 @@ function applyOV() {
 	width = Math.min(1100, Math.max(260, parseInt(OV.width, 10) || 560));
 	stage.style.width = width + 'px';
 	applySize();
-	initSnow();
+	initParticles();
 	applyVis();
 }
 
@@ -130,7 +130,7 @@ var last = '';
 var SPRITES = { warrior: 1, mage: 1, ranger: 1, cleric: 1, goblin: 1, troll: 1, spider: 1, lich: 1, kraken: 1, giant: 1, demon: 1, dragon: 1 };
 function sprImg(kind, emoji, cls) {
 	if (!kind || !SPRITES[kind]) return esc(emoji || '');
-	return '<img class="spr ' + (cls || '') + '" src="/sprites/' + kind + '.svg" alt="' + esc(emoji || '') + '" title="' + esc(emoji || '') + '">';
+	return '<img class="spr ' + (cls || '') + '" src="/sprites/' + kind + '.svg" data-fb="1" alt="' + esc(emoji || '') + '" title="' + esc(emoji || '') + '">';
 }
 
 function bossHtml(b) {
@@ -181,16 +181,51 @@ function topHtml(top) {
 	var medals = ['🥇', '🥈', '🥉', '4.', '5.'];
 	return top.map(function (h, i) {
 		var hpPct = h.maxHp ? Math.round(Math.max(0, h.hp) / h.maxHp * 100) : 100;
-		return '<div class="top-row"><span class="medal">' + medals[i] + '</span>' +
+		return '<div class="top-row' + (i === 0 ? ' mvp' : '') + '"><span class="medal">' + (i === 0 ? '👑' : medals[i]) + '</span>' +
 			'<span class="ico">' + sprImg(h.clsId, h.icon, 'spr-hero') + '</span><span class="nm">' + esc(h.name) + (h.down ? ' <span class="down">✖</span>' : '') + '</span>' +
 			'<span class="lvl">' + h.level + ' ур · ' + h.gold + '💰</span>' +
 			'<span class="hpbar"><span style="width:' + hpPct + '%"></span></span></div>';
 	}).join('') || '<div class="muted">Героев пока нет — напишите !герой в чат!</div>';
 }
 
+/* обновление топа на месте (та же шеренга героев) — чтобы HP-полоски
+   двигались плавно (transition width) и не мигали при перерисовке */
+var topRows = null;
+var TOP_MEDALS = ['🥇', '🥈', '🥉', '4.', '5.'];
+function updateTop(top) {
+	var box = $('top');
+	var same = topRows && topRows.length === top.length && top.every(function (h, i) { return h.name === topRows[i].name; });
+	if (!same) {
+		box.innerHTML = topHtml(top);
+		topRows = Array.prototype.map.call(box.children, function (el, i) { return { name: (top[i] || {}).name, el: el }; });
+		return;
+	}
+	top.forEach(function (h, i) {
+		var row = topRows[i].el;
+		var hpPct = h.maxHp ? Math.round(Math.max(0, h.hp) / h.maxHp * 100) : 100;
+		var bar = row.querySelector('.hpbar > span');
+		if (bar) bar.style.width = hpPct + '%';
+		var lvl = row.querySelector('.lvl');
+		if (lvl) lvl.textContent = h.level + ' ур · ' + h.gold + '💰';
+		var nm = row.querySelector('.nm');
+		if (nm) nm.innerHTML = esc(h.name) + (h.down ? ' <span class="down">✖</span>' : '');
+		var medal = row.querySelector('.medal');
+		if (medal) medal.textContent = i === 0 ? '👑' : TOP_MEDALS[i];
+		row.classList.toggle('mvp', i === 0);
+	});
+}
+
+function feedSprite(e) { // имя героя внутри текста ленты → его спрайт (из известных топа)
+	var names = Object.keys(CLS_MAP);
+	for (var i = 0; i < names.length; i++) {
+		if (names[i].length > 2 && e.text.indexOf(names[i]) >= 0) return CLS_MAP[names[i]];
+	}
+	return null;
+}
 function feedHtml(feed) {
 	return (feed || []).map(function (e) {
-		return '<div class="feed-item"><span class="feed-kind">' + esc(e.kind) + '</span>' + esc(e.text) + '</div>';
+		var spr = feedSprite(e);
+		return '<div class="feed-item">' + (spr ? '<img class="spr feed-spr" src="/sprites/' + spr + '.svg" data-fb="1" alt="">' : '<span class="feed-kind">' + esc(e.kind) + '</span>') + esc(e.text) + '</div>';
 	}).join('') || '<div class="muted">Пока тихо…</div>';
 }
 
@@ -199,7 +234,26 @@ function render(v) {
 	$('feed-card').hidden = !VIS.feed;
 	note.hidden = Object.keys(VIS).some(function (k) { return VIS[k]; });
 	$('boss').hidden = !v.boss || !VIS.boss;
-	if (v.boss && VIS.boss) { $('boss').innerHTML = bossHtml(v.boss); spawnDamagePops(v.boss); }
+	if (v.boss && VIS.boss) {
+		$('boss').innerHTML = bossHtml(v.boss);
+		spawnDamagePops(v.boss);
+		$('boss').classList.toggle('rage', v.boss.pct <= 0.25); // 😡 пульс на последней четверти
+	}
+	updateCombo(v.boss);
+	var q = (v.boss && v.boss.quote) || null; // 🗯 реплика босса живёт 5 с
+	var quoteEl = $('boss-quote');
+	if (q && Date.now() - q.ts < 5000) {
+		quoteEl.textContent = '🗯 «' + q.text + '»';
+		quoteEl.hidden = false;
+		if (q.ts !== lastQuoteTs) { quoteEl.classList.remove('pop'); void quoteEl.offsetWidth; quoteEl.classList.add('pop'); }
+		lastQuoteTs = q.ts;
+	} else quoteEl.hidden = true;
+	var w = v.victory || null; // 🏆 карточка победы живёт 10 с
+	if (w && Date.now() - w.ts < 10000) {
+		$('victory').innerHTML = victoryHtml(w);
+		$('victory').hidden = false;
+		if (w.ts !== lastVictoryTs) { lastVictoryTs = w.ts; spawnConfetti(); }
+	} else $('victory').hidden = true;
 	$('vote').hidden = !v.vote || !VIS.vote;
 	if (v.vote && VIS.vote) $('vote').innerHTML = voteHtml(v.vote);
 	var buffs = v.buffs || [];
@@ -207,7 +261,8 @@ function render(v) {
 	if (buffs.length && VIS.buffs) $('buffs').innerHTML = buffsHtml(buffs);
 	var count = $('top-count');
 	if (count) count.textContent = (VIS.count && v.heroCount) ? '⚔ героев: ' + v.heroCount + ' · в строю: ' + (v.active || 0) : '';
-	$('top').innerHTML = topHtml(v.top || []);
+	(v.top || []).forEach(function (h) { CLS_MAP[h.name] = h.clsId; }); // имя → спрайт для ленты
+	updateTop(v.top || []);
 	heroFx(v.top || []);
 	$('feed-list').innerHTML = feedHtml(v.feed);
 	renderRitual(v);
@@ -219,8 +274,9 @@ function render(v) {
 		strip.innerHTML = '<span class="paused">⏸ Игра на паузе</span>';
 	} else if (v.nextBossIn != null && !v.boss) {
 		var e = v.nextEventIn != null && !v.vote ? ' · событие через ' + fmtSec(v.nextEventIn) : '';
+		var pct = v.raidEvery ? Math.min(100, Math.max(0, (1 - v.nextBossIn / v.raidEvery) * 100)) : 0;
 		strip.hidden = false;
-		strip.innerHTML = 'рейд через ' + fmtSec(v.nextBossIn) + e;
+		strip.innerHTML = '<span class="raid-txt">рейд через ' + fmtSec(v.nextBossIn) + e + '</span><span class="raid-bar"><span style="width:' + pct.toFixed(1) + '%"></span></span>';
 	} else strip.hidden = true;
 	if (!firstRender && v.boss && !(lastView && lastView.boss)) { // босс вышел на сцену — вспышка сцены
 		var stEl = $('stage');
@@ -241,7 +297,7 @@ function heroFx(top) {
 	var cur = {};
 	var made = [];
 	top.forEach(function (h, i) {
-		cur[h.name] = { level: h.level, gold: h.gold, down: !!h.down };
+		cur[h.name] = { level: h.level, gold: h.gold, down: !!h.down, hp: h.hp };
 		var row = $('top').children[i];
 		if (!row || first) return;
 		var p = lastTop[h.name];
@@ -251,6 +307,10 @@ function heroFx(top) {
 		else if (p.down && !h.down) { pop = '✚ поднялся'; cls = ' revive'; flash = 'flash-up'; }
 		else if (h.level > p.level) { pop = '⭐ ' + h.level + ' ур.'; cls = ' lvl'; flash = 'flash-up'; }
 		else if (h.gold - p.gold >= 20) { pop = '+' + (h.gold - p.gold) + ' 💰'; cls = ' gold'; flash = 'flash-gold'; }
+		if (h.hp < p.hp) { // урон: короткая красная вспышка HP-полоски
+			var hb = row.querySelector('.hpbar');
+			if (hb) { hb.classList.remove('hp-hit'); void hb.offsetWidth; hb.classList.add('hp-hit'); }
+		}
 		if (!pop) return;
 		var rect = row.getBoundingClientRect();
 		var el = document.createElement('span');
@@ -282,6 +342,58 @@ function heroFx(top) {
 }
 
 var firstRender = true;
+var CLS_MAP = {}; // имя героя → id класса (для спрайтов в ленте)
+var lastQuoteTs = 0, lastVictoryTs = 0;
+
+/* 🏆 карточка победы: босс + топ-3 урона + MVP */
+function victoryHtml(w) {
+	return '<div class="victory-head">🏆 ' + esc(w.name) + ' повержен!</div>' +
+		(w.mvp ? '<div class="victory-mvp">👑 MVP: ' + esc(w.mvp) + '</div>' : '') +
+		'<div class="victory-top">' + (w.top || []).map(function (x, i) {
+			return '<div class="v-row"><span class="v-medal">' + (['🥇', '🥈', '🥉'][i] || '') + '</span>' +
+				'<span class="v-name">' + esc(x.name) + '</span><span class="v-dmg">' + x.dmg + ' урона</span></div>';
+		}).join('') + '</div>';
+}
+
+/* конфетти по всей сцене (победа) */
+function spawnConfetti() {
+	var fx = $('fx');
+	var colors = ['#FFD75A', '#7CFF6B', '#6BCBFF', '#FF6B8A', '#C792FF', '#FFB347'];
+	for (var i = 0; i < 36; i++) {
+		var c = document.createElement('span');
+		c.className = 'confetti';
+		c.style.left = (Math.random() * 100) + '%';
+		c.style.background = colors[i % colors.length];
+		c.style.setProperty('--cx', (Math.random() * 160 - 80) + 'px');
+		c.style.setProperty('--rot', (Math.random() * 720 - 360) + 'deg');
+		c.style.animationDuration = (1.6 + Math.random() * 1.2) + 's';
+		c.style.animationDelay = (Math.random() * 0.5) + 's';
+		c.style.width = (5 + Math.random() * 6) + 'px';
+		c.style.height = (10 + Math.random() * 8) + 'px';
+		fx.appendChild(c);
+	}
+	setTimeout(function () {
+		Array.prototype.forEach.call(fx.querySelectorAll('.confetti'), function (x) { if (x.parentNode) x.remove(); });
+	}, 3600);
+}
+
+/* ⚡ серия ударов: ≥3 попадания за последние 2.5 с */
+var comboN = 0;
+function updateCombo(b) {
+	var el = $('combo');
+	if (!el) return;
+	var n = 0;
+	if (b && b.hits && b.hits.length) {
+		var cut = Date.now() - 2500;
+		for (var i = 0; i < b.hits.length; i++) if ((b.hits[i].ts || 0) >= cut) n++; else break;
+	}
+	if (n >= 3) {
+		el.textContent = '⚡ x' + n + ' СЕРИЯ';
+		el.hidden = false;
+		if (n !== comboN) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+	} else el.hidden = true;
+	comboN = n;
+}
 
 /* всплывающие цифры урона над боссом: новые hits → летящие «−N» + искры + тряска */
 var lastHitTs = 0;
@@ -422,16 +534,24 @@ function confetti(colors) {
 }
 
 /* снегопад для зимней темы */
-function initSnow() {
-	if (document.body.dataset.theme !== 'winter' || snowDone) return;
-	snowDone = true;
+/* частицы атмосферы: снег / угли / звёзды (настройка в пульте, зима включает снег сама) */
+var curParticles = null;
+function initParticles() {
+	var kind = OV.particles || (document.body.dataset.theme === 'winter' ? 'snow' : '');
+	if (kind === curParticles) return;
+	curParticles = kind;
 	var fx = $('fx');
+	Array.prototype.forEach.call(fx.querySelectorAll('.snowflake, .ember, .star'), function (x) { if (x.parentNode) x.remove(); });
+	if (!kind) return;
 	for (var i = 0; i < 40; i++) {
 		var f = document.createElement('span');
-		f.className = 'snowflake';
-		f.textContent = '❄';
+		f.className = kind === 'embers' ? 'ember' : kind === 'stars' ? 'star' : 'snowflake';
+		if (kind === 'embers') f.textContent = Math.random() < 0.5 ? '🔥' : '✦';
+		else if (kind === 'stars') f.textContent = Math.random() < 0.3 ? '✦' : '·';
+		else f.textContent = '❄';
 		f.style.left = Math.random() * 100 + '%';
-		f.style.animationDuration = (6 + Math.random() * 8) + 's';
+		f.style.top = kind === 'embers' ? (60 + Math.random() * 45) + '%' : Math.random() * 40 + '%';
+		f.style.animationDuration = (kind === 'stars' ? 2 + Math.random() * 3 : 6 + Math.random() * 8) + 's';
 		f.style.animationDelay = (-Math.random() * 12) + 's';
 		f.style.fontSize = (9 + Math.random() * 14) + 'px';
 		f.style.opacity = 0.35 + Math.random() * 0.5;
@@ -482,4 +602,86 @@ function connect() {
 	es.onerror = function () { es.close(); setTimeout(connect, 3000); };
 }
 
-connect();
+/* двухкадровая анимация спрайтов: A ↔ B (шаг/моргание), синхронно по времени */
+setInterval(function () {
+	if (document.hidden) return;
+	var on = Math.floor(Date.now() / 550) % 2 === 1;
+	Array.prototype.forEach.call(document.querySelectorAll('img.spr[data-fb]'), function (im) {
+		if ((im.getAttribute('data-on') || '0') === String(on)) return;
+		im.setAttribute('data-on', String(on));
+		var s = im.getAttribute('src');
+		im.src = on ? s.replace(/\.svg$/, 'b.svg') : s.replace(/b\.svg$/, '.svg');
+	});
+}, 280);
+
+var DEMO = /[?&]demo=1/.test(location.search);
+if (DEMO) runDemo(); else connect();
+
+/* 🕹 тест-сцена (?demo=1): синтетический бой для настройки OBS — все эффекты
+   без реального чата: удары, криты, ярость, реплики, серия, падение героев,
+   победа с конфетти, уровни/золото, прогресс-бар рейда */
+function runDemo() {
+	var HEROES = [['Артёмка', 'warrior'], ['Магнус', 'mage'], ['Лучница Лена', 'ranger'], ['Святой Марк', 'cleric'], ['Грымзик', 'ranger']];
+	var BOSSES = [['goblin', 'Король гоблинов', '👺'], ['troll', 'Тролль-великан', '🧌'], ['lich', 'Лич-властелин', '💀'], ['dragon', 'Древний дракон', '🐉']];
+	var RAGE = ['ЭТО НЕЕЕВОЗМОЖНО! ГОРИ ВСЁ!', 'БЕЗДНА ГЛОТАЕТ ВАС ПЕРВОЙ!', 'ХОЛОД ПРИДЁТ ЗА ВАМИ!'];
+	var DEATH = ['Дракон не умирает… он уходит…', 'Это… не конец…', 'Нити… рвутся…'];
+	var heroes = HEROES.map(function (h, i) {
+		return { name: h[0], icon: '👤', clsId: h[1], level: 5 + i * 3, gold: 120 + i * 37, hp: 100, maxHp: 100, down: false, downFor: 0 };
+	});
+	var feed = [], boss = null, idle = 3, ts0 = Date.now();
+	function feedPush(text, kind) { feed.unshift({ kind: kind || '⚔', text: text, ts: Date.now() }); if (feed.length > 8) feed.length = 8; }
+	function step() {
+		var t = Date.now();
+		if (boss) {
+			var hero = heroes[Math.floor(Math.random() * heroes.length)];
+			var crit = Math.random() < 0.22;
+			var dmg = Math.round((24 + Math.random() * 40) * (crit ? 2.1 : 1));
+			boss.hp -= dmg;
+			boss.hits.unshift({ name: hero.name, dmg: dmg, label: 'удар', crit: crit, ts: t });
+			if (boss.hits.length > 8) boss.hits.length = 8;
+			feedPush('⚔ ' + hero.name + ' бьёт ' + boss.name + ' — ' + dmg + (crit ? ' КРИТ!' : ''));
+			hero.gold += Math.round(dmg / 4);
+			if (Math.random() < 0.06) { hero.level++; feedPush('⭐ ' + hero.name + ' вырос до ' + hero.level + ' уровня!', '⭐'); }
+			var pct = Math.max(0, boss.hp) / boss.maxHp;
+			if (boss.hp > 0 && !boss.raged && pct <= 0.25) { boss.raged = true; boss.quote = { text: RAGE[Math.floor(Math.random() * RAGE.length)], ts: t }; }
+			else if (boss.hp > 0 && !boss.dying && pct <= 0.10) { boss.dying = true; boss.quote = { text: DEATH[Math.floor(Math.random() * DEATH.length)], ts: t }; }
+			if (boss.hp > 0 && Math.random() < 0.35) { // босс огрызается
+				var victim = heroes[Math.floor(Math.random() * heroes.length)];
+				victim.hp = Math.max(0, victim.hp - 30 - Math.round(Math.random() * 40));
+				if (victim.hp <= 0 && !victim.down) { victim.down = true; victim.downFor = 3; feedPush('✖ ' + victim.name + ' пал в бою!', '✖'); }
+			}
+			if (boss.hp <= 0) {
+				var top = heroes.map(function (h) { return { name: h.name, dmg: 200 + Math.round(Math.random() * 400) }; }).sort(function (a, b2) { return b2.dmg - a.dmg; }).slice(0, 3);
+				victory = { id: boss.id, name: boss.name, icon: boss.icon, mvp: top[0].name, ts: t, top: top };
+				feedPush('🏆 ' + boss.name + ' повержен! MVP: ' + top[0].name, '🏆');
+				boss = null; idle = 5;
+			}
+		} else if (idle > 1) {
+			idle--;
+		} else {
+			var bdef = BOSSES[Math.floor(Math.random() * BOSSES.length)];
+			boss = { id: bdef[0], name: bdef[1], icon: bdef[2], intro: 'вышел на арену!', hp: 900, maxHp: 900, pct: 1, top: [], hits: [], fighters: 5, raged: false, quote: null };
+			heroes.forEach(function (h) { h.hp = h.maxHp; h.down = false; });
+			victory = null;
+			feedPush(boss.icon + ' ' + boss.name + ': РЕЙД! Все в бой!', '⚔');
+		}
+		heroes.forEach(function (h) {
+			if (h.down && --h.downFor <= 0) { h.down = false; h.hp = Math.round(h.maxHp * 0.5); feedPush('✚ ' + h.name + ' поднят жрецом!', '✚'); }
+			else if (h.hp < h.maxHp && !h.down) h.hp = Math.min(h.maxHp, h.hp + 2);
+		});
+		var v = {
+			paused: false, heroCount: 42, active: 5,
+			boss: boss ? { id: boss.id, name: boss.name, icon: boss.icon, intro: boss.intro, hp: Math.max(0, boss.hp), maxHp: boss.maxHp,
+				pct: Math.max(0, boss.hp) / boss.maxHp, left: 180, top: [], hits: boss.hits, fighters: 5, quote: boss.quote, raged: boss.raged } : null,
+			vote: null, buffs: [],
+			top: heroes.map(function (h) { return { name: h.name, icon: h.icon, cls: h.clsId, clsId: h.clsId, level: h.level, gold: h.gold, down: h.down, hp: h.hp, maxHp: h.maxHp }; }),
+			feed: feed, ritual: null,
+			victory: victory,
+			nextBossIn: boss ? null : idle * 0.8 + 4, raidEvery: 12, nextEventIn: null,
+		};
+		render(v);
+	}
+	var victory = null;
+	step();
+	setInterval(step, 850);
+}

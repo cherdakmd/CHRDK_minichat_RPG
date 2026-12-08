@@ -432,6 +432,9 @@ function say(app, name, text, service, roles) {
 			var txt = await spr.text();
 			assert.ok(txt.indexOf('<svg') === 0 && txt.indexOf('crispEdges') > 0, 'SVG спрайта валиден');
 			assert.ok(fs.existsSync(path.join(__dirname, '..', 'server', 'public', 'sprites', 'warrior.svg')), 'спрайт класса на диске');
+			var sprB = await fetch(app5.base + '/sprites/goblinb.svg');
+			assert.equal(sprB.status, 200, 'кадр B спрайта (анимация) отдаётся');
+			assert.ok(fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'sprites', 'goblinb.svg'), 'utf8').indexOf('<svg') === 0, 'кадр B валиден');
 		} finally {
 			await new Promise(function (res) { app5.close(); setTimeout(res, 50); });
 		}
