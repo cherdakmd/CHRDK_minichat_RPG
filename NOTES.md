@@ -736,3 +736,24 @@
   переезжает с v1.6.0 на v1.7.0.
 - Цикл: rc1 (6 боссов, конструктор, ауры, фикс bridge fetch), rc2 (победа в цвете
   босса, |реплики, импорт/экспорт, демо-14), rc3 (уникальные атаки, редкие боссы).
+
+## 14. v1.8.0 — ачивки, трофеи, сезоны, диагностика
+
+### 14.1 Ачивки героев + 💎 трофей MVP (v1.8.0-rc1)
+- content.js: C.achievements — 6 ачивок {id, icon, name, tier, desc}:
+  first_blood 🩸 (первый удар по боссу), raider ⚔ (bossKills≥10),
+  rich 🤑 (gold≥5000), duelist 🤺 (duelsWon≥5), dragonslayer 🐉 (победа
+  над драконом), legend 🌟 (level≥25).
+- Хранение: h.ach = {id: ts} прямо на герое (сериализуется автоматически,
+  импорт/экспорт сохранений не трогаем). Трофеи: h.trophies.
+- grantAch(h,id): broadcast + log('ach') + eventEmit('ach') → тост.
+  achCheck(h): raider/rich/legend/duelist по полям героя; зовётся из
+  addXp (level-up), addGold, finishBoss (после наград), accept (дуэль).
+- first_blood: bossDamage() — первый rec.hits героя. dragonslayer: в
+  finishBoss(win && b.id==='dragon') для всех участников.
+- Трофей: finishBoss(win && b.rare && all[0]) → mvp.trophies++, broadcast
+  «забирает ТРОФЕЙ», eventEmit('trophy').
+- view.top rows: achN, title (имя ачивки с max tier), trophies.
+  topHtml/updateTop: 🏅N + титул после имени, 💎N у золота.
+- Команда !ачивки (!ач): список ачивок + трофеи. Алиас achs.
+- Тесты 43 движка (+3) + 27 сервера.

@@ -183,8 +183,10 @@ function topHtml(top) {
 	return top.map(function (h, i) {
 		var hpPct = h.maxHp ? Math.round(Math.max(0, h.hp) / h.maxHp * 100) : 100;
 		return '<div class="top-row' + (i === 0 ? ' mvp' : '') + '"><span class="medal">' + (i === 0 ? '👑' : medals[i]) + '</span>' +
-			'<span class="ico">' + sprImg(h.clsId, h.icon, 'spr-hero') + '</span><span class="nm">' + esc(h.name) + (h.down ? ' <span class="down">✖</span>' : '') + '</span>' +
-			'<span class="lvl">' + h.level + ' ур · ' + h.gold + '💰</span>' +
+			'<span class="ico">' + sprImg(h.clsId, h.icon, 'spr-hero') + '</span><span class="nm">' + esc(h.name) +
+			(h.achN ? ' <span class="ach-n">🏅' + h.achN + '</span>' : '') + (h.title ? ' <span class="title">' + esc(h.title) + '</span>' : '') +
+			(h.down ? ' <span class="down">✖</span>' : '') + '</span>' +
+			'<span class="lvl">' + h.level + ' ур · ' + h.gold + '💰' + (h.trophies ? ' · 💎' + h.trophies : '') + '</span>' +
 			'<span class="hpbar"><span style="width:' + hpPct + '%"></span></span></div>';
 	}).join('') || '<div class="muted">Героев пока нет — напишите !герой в чат!</div>';
 }
@@ -207,9 +209,12 @@ function updateTop(top) {
 		var bar = row.querySelector('.hpbar > span');
 		if (bar) bar.style.width = hpPct + '%';
 		var lvl = row.querySelector('.lvl');
-		if (lvl) lvl.textContent = h.level + ' ур · ' + h.gold + '💰';
+		if (lvl) lvl.textContent = h.level + ' ур · ' + h.gold + '💰' + (h.trophies ? ' · 💎' + h.trophies : '');
 		var nm = row.querySelector('.nm');
-		if (nm) nm.innerHTML = esc(h.name) + (h.down ? ' <span class="down">✖</span>' : '');
+		if (nm) nm.innerHTML = esc(h.name) +
+			(h.achN ? ' <span class="ach-n">🏅' + h.achN + '</span>' : '') +
+			(h.title ? ' <span class="title">' + esc(h.title) + '</span>' : '') +
+			(h.down ? ' <span class="down">✖</span>' : '');
 		var medal = row.querySelector('.medal');
 		if (medal) medal.textContent = i === 0 ? '👑' : TOP_MEDALS[i];
 		row.classList.toggle('mvp', i === 0);

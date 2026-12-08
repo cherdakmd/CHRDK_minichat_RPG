@@ -104,6 +104,7 @@
 		accept: ['принять', 'accept'],
 		decline: ['отказ', 'decline', 'отказаться'],
 		top: ['топ', 'top', 'лидеры', 'leaders'],
+		achs: ['ачивки', 'ач', 'achievements'],
 		hit: ['удар', 'атака', 'бей', 'бить', 'hit', 'attack', 'a'],
 		skill: ['навык', 'скилл', 'skill', 'умение', 'ульт', 'ult'],
 		boss: ['босс', 'boss'],
@@ -357,13 +358,40 @@
 				if (h.level % 5 === 0)
 					live(h.name + ' — ' + h.level + ' уровень!', cls(h).icon + ' ' + cls(h).name + ' растёт в силе');
 			}
+			if (ups) achCheck(h); // 🌟 Легенда чата и т.п.
 			return { amount: amount, ups: ups };
 		}
 		function addGold(h, amount) {
 			if (amount > 0) amount = Math.round(amount * buffMul('goldMul'));
 			var before = h.gold;
 			h.gold = Math.max(0, h.gold + amount);
+			if (h.gold !== before) achCheck(h); // 🤑 Золотая гора
 			return h.gold - before;
+		}
+
+		/* ---------------- ачивки героев (v1.8) ---------------- */
+		function grantAch(h, id) {
+			h.ach = h.ach || {};
+			if (h.ach[id]) return;
+			var def = null;
+			C.achievements.forEach(function (a) { if (a.id === id) def = a; });
+			if (!def) return;
+			h.ach[id] = now();
+			broadcast('🏅 ' + h.name + ' получает ачивку ' + def.icon + ' «' + def.name + '»! (' + def.desc + ')');
+			log('ach', '🏅 ' + h.name + ' — ' + def.icon + ' ' + def.name);
+			eventEmit('ach', def.icon + ' Новая ачивка!', h.name + ' — ' + def.name);
+		}
+		function achCheck(h) {
+			if (!h) return;
+			C.achievements.forEach(function (a) {
+				if (h.ach && h.ach[a.id]) return;
+				var ok = false;
+				if (a.id === 'raider') ok = h.bossKills >= 10;
+				else if (a.id === 'rich') ok = h.gold >= 5000;
+				else if (a.id === 'legend') ok = h.level >= 25;
+				else if (a.id === 'duelist') ok = h.duelsWon >= 5;
+				if (ok) grantAch(h, a.id);
+			});
 		}
 		function bar(cur, max, len) {
 			// ▰▰▰▱▱ 32/50 — визуальная шкала для чата (видна и без оверлея)
@@ -839,6 +867,15 @@
 			}).join(' · '));
 		};
 
+		H.achs = function (ctx) { // 🏅 личные ачивки и трофеи
+			var h = heroOf(ctx);
+			if (!h) return;
+			var list = [];
+			C.achievements.forEach(function (a) { if (h.ach && h.ach[a.id]) list.push(a.icon + ' ' + a.name); });
+			reply(ctx, '🏅 ' + h.name + ': ' + (list.length ? list.join(', ') : 'ачивок пока нет — вперёд за «Первой кровью»!') +
+				(h.trophies ? ' · 💎 трофеев: ' + h.trophies : ''));
+		};
+
 		/* ---------------- дуэли */
 		H.duel = function (ctx, args) {
 			var e = ensureHero(ctx), h = e.hero;
@@ -890,6 +927,7 @@
 				win.gold += stake;
 			}
 			win.duelsWon++;
+			achCheck(win); // 🤺 Мастер дуэлей
 			S.stats.duels++;
 			var score = Math.max(wa, wb) + ':' + Math.min(wa, wb);
 			var text = '⚔ Дуэль ' + a.name + ' vs ' + h.name + ' — ' + score + ', побеждает ' + win.name + '! +' + r.amount + ' XP' +
@@ -1007,6 +1045,8 @@
 				log('boss', '🗯 ' + b.name + ': «' + b.quote.text + '»');
 			}
 			var rec = b.damage[key] || (b.damage[key] = { name: name, dmg: 0, heal: 0 });
+			if (!rec.hits) { var hb = S.heroes[key]; if (hb) grantAch(hb, 'first_blood'); } // 🩸 первый удар
+			rec.hits = (rec.hits || 0) + 1;
 			rec.dmg += dmg;
 			rec.name = name;
 			b.hits.unshift({ name: name, dmg: dmg, label: label || '', crit: !!crit, ts: now() });
@@ -1168,8 +1208,19 @@
 					if (i === 0) h.potions++;
 					h.bossDamage += x.dmg;
 					h.bossKills++;
+					if (b.id === 'dragon') grantAch(h, 'dragonslayer'); // 🐉
+					achCheck(h); // ⚔ Ветеран рейдов и т.п.
 					n++;
 				});
+				if (b.rare && all[0]) { // 💎 MVP редкого рейда получает трофей
+					var mvp = S.heroes[all[0].key];
+					if (mvp) {
+						mvp.trophies = (mvp.trophies || 0) + 1;
+						broadcast('💎 ' + mvp.name + ' забирает ТРОФЕЙ редкого рейда! Всего трофеев: ' + mvp.trophies);
+						log('boss', '💎 ' + mvp.name + ' получает трофей редкого босса (' + b.name + ')');
+						eventEmit('trophy', '💎 Трофей рейда!', mvp.name + ' — MVP редкого босса');
+					}
+				}
 				var medals = ['🥇', '🥈', '🥉'];
 				var top = all.slice(0, 3).map(function (x, i) { return medals[i] + x.name + ' ' + x.dmg; }).join(' · ');
 				broadcast('🏆 ' + b.icon + ' Победа над боссом «' + b.name + '»! ' + (top ? 'Лучшие: ' + top + '. ' : '') +
@@ -1551,10 +1602,13 @@
 				buffs: S.buffs.filter(function (x) { return x.until > t; }).map(function (x) {
 					return { name: x.name, desc: buffDesc(x), left: (x.until - t) / 1000 };
 				}),
-				top: topHeroes(5).map(function (h) {
-					return { name: h.name, icon: cls(h).icon, cls: cls(h).name, clsId: h.cls, level: h.level, gold: h.gold, down: h.hp <= 0,
-						hp: Math.max(0, h.hp), maxHp: maxHp(h) };
-				}),
+		top: topHeroes(5).map(function (h) {
+				var best = null;
+				C.achievements.forEach(function (a) { if (h.ach && h.ach[a.id] && (!best || a.tier > best.tier)) best = a; });
+				return { name: h.name, icon: cls(h).icon, cls: cls(h).name, clsId: h.cls, level: h.level, gold: h.gold, down: h.hp <= 0,
+					hp: Math.max(0, h.hp), maxHp: maxHp(h), achN: h.ach ? Object.keys(h.ach).length : 0,
+					title: best ? best.name : '', trophies: h.trophies || 0 };
+			}),
 				feed: S.feed.slice(0, 8),
 				victory: S.victory || null,
 				ritual: cfg.viewerSummon && !b && !v && cfg.summonTarget > 0 ? {
@@ -1590,6 +1644,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.7.0',
+		version: '1.8.0-rc1',
 	};
 }));

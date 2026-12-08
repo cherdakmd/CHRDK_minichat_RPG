@@ -379,3 +379,7 @@ body[data-font="system"]  { --font-title: system-ui, -apple-system, 'Segoe UI', 
   0%, 100% { box-shadow: 0 0 6px rgba(120, 230, 255, .35); }
   50% { box-shadow: 0 0 16px rgba(120, 230, 255, .85); }
 }
+
+/* v1.8: ачивки — титул героя и счётчик медалей в строке топа */
+.top-row .ach-n { font-size: 0.72rem; color: var(--gold); opacity: .9; white-space: nowrap; }
+.top-row .title { font-size: 0.7rem; color: #9FF7FF; white-space: nowrap; opacity: .95; }
