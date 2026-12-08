@@ -27,7 +27,11 @@ jobs:
           mkdir -p dist
           # bat-файлу обязателен CRLF: git в репозитории хранит LF
           sed -i 's/\r*$/\r/' start.bat
-          zip -r -9 dist/Minichat-ChatRPG.zip index.html style.css themes.css js fonts server start.bat start.sh serve.py README.md NOTES.md LICENSE docs
+          # весь репозиторий, кроме служебного: список папок v1 однажды
+          # устарел (новые engine/ и net/ не попали в zip v2.0.0) — теперь
+          # исключения, а не включения, и новые модули не потеряются
+          zip -r -9 dist/Minichat-ChatRPG.zip . \
+            -x '.git/*' '.github/*' 'dist/*' 'node_modules/*' 'saves/*' '*.log'
           cd dist && sha256sum Minichat-ChatRPG.zip > SHA256SUMS.txt
 
       - name: Публикация релиза
