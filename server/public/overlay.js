@@ -116,6 +116,7 @@ function applySize() {
 	// и в ручном режиме (?scale=) не позволяем резать: максимум, что влезает по высоте
 	scale = Math.max(0.2, Math.min(3, OV.fit ? Math.min(byW, byH) : Math.min(OV.scale, byH)));
 	stage.style.transform = 'scale(' + scale + ')';
+	document.documentElement.style.setProperty('--stage-scale', scale);
 	stage.style.overflow = 'hidden';
 	// колонка по центру, если источник шире макета
 	stage.style.marginLeft = Math.max(0, (w - baseW * scale) / 2) + 'px';
@@ -217,7 +218,7 @@ function render(v) {
 	applySize(); // содержимое выросло/усохло — пересчитать масштаб, чтобы ничего не обрезалось
 }
 
-/* всплывающие цифры урона над боссом: новые hits → летящие «−N» */
+/* всплывающие цифры урона над боссом: новые hits → летящие «−N» + искры + тряска */
 var lastHitTs = 0;
 function spawnDamagePops(b) {
 	if (!b || !b.hits || !b.hits.length) return;
@@ -227,7 +228,7 @@ function spawnDamagePops(b) {
 	var rect = $('boss').getBoundingClientRect();
 	var fresh = b.hits.filter(function (x) { return (x.ts || 0) > lastHitTs; }).slice(0, 4);
 	lastHitTs = newest;
-	var fx = $('fx');
+	var fx = $('fx'), stageEl = $('stage');
 	fresh.reverse().forEach(function (hit, i) {
 		var el = document.createElement('span');
 		el.className = 'dmg-pop' + (hit.crit ? ' crit' : '');
@@ -237,9 +238,25 @@ function spawnDamagePops(b) {
 		el.style.fontSize = Math.round((hit.crit ? 30 : 22) * scale) + 'px';
 		el.style.animationDelay = (i * 0.08) + 's';
 		fx.appendChild(el);
+		// искры вокруг цифры
+		for (var s = 0; s < 6; s++) {
+			var sp = document.createElement('span');
+			sp.className = 'spark';
+			sp.style.left = el.style.left;
+			sp.style.top = el.style.top;
+			sp.style.setProperty('--ang', (s * 60 + Math.random() * 30) + 'deg');
+			sp.style.setProperty('--dist', (30 + Math.random() * 50) * scale + 'px');
+			sp.style.animationDelay = (i * 0.08) + 's';
+			fx.appendChild(sp);
+		}
+		if (hit.crit) { // тряска макета на крите
+			stageEl.classList.remove('shake');
+			void stageEl.offsetWidth;
+			stageEl.classList.add('shake');
+		}
 	});
 	setTimeout(function () {
-		Array.prototype.forEach.call(fx.querySelectorAll('.dmg-pop'), function (x) { if (x.parentNode) x.remove(); });
+		Array.prototype.forEach.call(fx.querySelectorAll('.dmg-pop, .spark'), function (x) { if (x.parentNode) x.remove(); });
 	}, 1600);
 }
 

@@ -1483,7 +1483,7 @@
 				boss: b ? {
 					name: b.name, icon: b.icon, intro: b.intro, hp: Math.max(0, b.hp), maxHp: b.maxHp,
 					pct: Math.max(0, b.hp) / b.maxHp, left: Math.max(0, (b.endsAt - t) / 1000),
-					top: bossTop(3), hits: b.hits.slice(0, 5), fighters: Object.keys(b.damage).length,
+					top: bossTop(3), hits: b.hits.slice(0, 8), fighters: Object.keys(b.damage).length,
 				} : null,
 				vote: v ? {
 					title: v.title, text: v.text, left: Math.max(0, (v.endsAt - t) / 1000), total: total,
@@ -1530,6 +1530,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.6.0-rc8',
+		version: '1.6.0-rc9',
 	};
 }));

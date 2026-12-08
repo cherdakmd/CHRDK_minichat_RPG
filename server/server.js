@@ -341,6 +341,9 @@ function createServer(opts) {
 				if (u === '/') { res.writeHead(302, { Location: '/panel' }); return res.end(); }
 				if (u === '/panel') return sendFile(res, public_('panel.html'));
 				if (u === '/overlay') return sendFile(res, public_('overlay.html'));
+				if (u === '/boss') return sendFile(res, public_('boss.html'));
+				if (u === '/boss.css') return sendFile(res, public_('boss.css'));
+				if (u === '/boss.js') return sendFile(res, public_('boss.js'));
 				if (u === '/panel.css') return sendFile(res, public_('panel.css'));
 				if (u === '/panel.js') return sendFile(res, public_('panel.js'));
 				if (u === '/themes.css') return sendFile(res, repo('themes.css'));
