@@ -402,6 +402,19 @@ function say(app, name, text, service, roles) {
 		}
 	});
 
+	await test('пульт: все ID из panel.js существуют в panel.html (защита от «мёртвых» кнопок)', async function () {
+		var js = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.js'), 'utf8');
+		var html = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.html'), 'utf8');
+		var ids = {};
+		var re = /\$\('([a-zA-Z][\w-]*)'\)/g, m;
+		while ((m = re.exec(js))) ids[m[1]] = true;
+		var missing = Object.keys(ids).filter(function (id) { return html.indexOf('id="' + id + '"') < 0; });
+		assert.deepEqual(missing, [], 'нет таких ID в разметке: ' + missing.join(', '));
+		// ключевые элементы управления живы
+		['demo-toggle', 'raid-pick', 'raid-random', 'overlay-copy', 'overlay-modules', 'ov-fit', 'ov-sound']
+			.forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') >= 0, 'ID ' + id + ' на месте'); });
+	});
+
 	if (failures) {
 		console.log('\nПровалено тестов: ' + failures);
 		process.exit(1);
