@@ -697,4 +697,49 @@ test('редкий босс: флаг в view и повышенное HP', funct
 	assert.ok(h.game.state.boss.rare === false || h.game.state.boss.rare === undefined, 'обычный спавн не редкий');
 });
 
+test('ачивки: первая кровь, дуэлянт, легенда, команда !ачивки', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	h.say('Max', '!герой');
+	h.game.spawnBoss('goblin');
+	h.say('Max', '!удар');
+	var max = h.game.state.heroes['Twitch:max'];
+	assert.ok(max.ach && max.ach.first_blood, '🩸 Первая кровь за первый удар');
+	h.say('Max', '!ачивки');
+	var achText = h.sent.map(function (s) { return s.text; }).join('\n');
+	assert.ok(/Первая кровь/.test(achText), 'команда !ачивки отвечает списком');
+});
+
+test('ачивки: 🌟 Легенда чата на 25 уровне и титул в view', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	h.say('Max', '!герой');
+	var max = h.game.state.heroes['Twitch:max'];
+	max.level = 24;
+	max.xp = 0;
+	h.game._internal.maxHp(max); // прогрев
+	max.xp = 999999;
+	var r = { amount: 0 };
+	// уровень растёт через addXp — доступен через награду рейда
+	h.game.spawnBoss('goblin');
+	h.game.state.boss.hp = 1;
+	h.say('Max', '!удар'); // победа → награды → addXp → level 25 → ачивка
+	assert.ok(max.level >= 25, 'уровень вырос');
+	assert.ok(max.ach && max.ach.legend, '🌟 Легенда чата выдана');
+	var row = h.game.view().top.filter(function (t) { return t.name === max.name; })[0];
+	assert.ok(row && row.title === 'Легенда чата', 'титул в view.top');
+	assert.ok(row.achN >= 2, 'счётчик ачивок в view.top');
+});
+
+test('💎 трофей MVP за редкого босса', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	for (var i = 0; i < 3; i++) h.say('Hero' + i, '!герой');
+	h.game.spawnBoss('dragon', '', true); // редкий
+	h.game.state.boss.hp = 1;
+	h.say('Hero0', '!удар');
+	var texts = h.sent.map(function (s) { return s.text; }).join('\n');
+	assert.ok(/ТРОФЕЙ/.test(texts), 'объявление трофея в чате');
+	var mvp = Object.keys(h.game.state.heroes).map(function (k) { return h.game.state.heroes[k]; }).filter(function (x) { return x.trophies; });
+	assert.ok(mvp.length === 1 && mvp[0].trophies === 1, 'трофей на герое');
+	assert.ok(h.game.view().victory && h.game.view().victory.mvp, 'MVP в карточке победы');
+});
+
 console.log('\nВсе тесты пройдены');
