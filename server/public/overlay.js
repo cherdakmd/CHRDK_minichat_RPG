@@ -104,19 +104,21 @@ function applySize() {
 	// модули в две колонки: босс/голосование/ритуал на всю ширину, топ и
 	// летопись рядом. Вертикальный источник — одна колонка по центру.
 	var wide = OV.fit && w >= 1000 && w / Math.max(1, h) >= 1.7;
-	var base = wide ? 1048 : effBase();
-	if (OV.fit) {
-		// подгонка и по ширине, и по высоте: всё содержимое должно влезать целиком.
-		// 980 — условная высота полной раскладки (босс + ритуал + топ + летопись + таймеры).
-		scale = Math.max(0.3, Math.min(3, Math.min(w / base, h / (wide ? 950 : 980))));
-	} else scale = OV.scale;
+	var baseW = wide ? 1048 : effBase();
 	stage.classList.toggle('wide', wide);
-	stage.style.width = (wide ? 1048 : width) + 'px';
+	stage.style.width = baseW + 'px';
+	stage.style.height = 'auto';
+	// высота берётся из РЕАЛЬНОЙ раскладки (transform не влияет на offsetHeight),
+	// поэтому контент не может обрезаться ни при каком размере источника и
+	// ни при каком размере текста — масштаб просто уменьшится, чтобы всё влезло.
+	var contentH = Math.max(200, stage.offsetHeight);
+	var byW = w / baseW, byH = h / contentH;
+	// и в ручном режиме (?scale=) не позволяем резать: максимум, что влезает по высоте
+	scale = Math.max(0.2, Math.min(3, OV.fit ? Math.min(byW, byH) : Math.min(OV.scale, byH)));
 	stage.style.transform = 'scale(' + scale + ')';
-	stage.style.height = (h / scale) + 'px';
 	stage.style.overflow = 'hidden';
 	// колонка по центру, если источник шире макета
-	stage.style.marginLeft = Math.max(0, (w - (wide ? 1048 : width) * scale) / 2) + 'px';
+	stage.style.marginLeft = Math.max(0, (w - baseW * scale) / 2) + 'px';
 }
 window.addEventListener('resize', applySize);
 applyOV();
@@ -189,7 +191,7 @@ function render(v) {
 	$('feed-card').hidden = !VIS.feed;
 	note.hidden = Object.keys(VIS).some(function (k) { return VIS[k]; });
 	$('boss').hidden = !v.boss || !VIS.boss;
-	if (v.boss && VIS.boss) $('boss').innerHTML = bossHtml(v.boss);
+	if (v.boss && VIS.boss) { $('boss').innerHTML = bossHtml(v.boss); spawnDamagePops(v.boss); }
 	$('vote').hidden = !v.vote || !VIS.vote;
 	if (v.vote && VIS.vote) $('vote').innerHTML = voteHtml(v.vote);
 	var buffs = v.buffs || [];
@@ -212,6 +214,33 @@ function render(v) {
 		strip.innerHTML = 'рейд через ' + fmtSec(v.nextBossIn) + e;
 	} else strip.hidden = true;
 	lastView = v;
+	applySize(); // содержимое выросло/усохло — пересчитать масштаб, чтобы ничего не обрезалось
+}
+
+/* всплывающие цифры урона над боссом: новые hits → летящие «−N» */
+var lastHitTs = 0;
+function spawnDamagePops(b) {
+	if (!b || !b.hits || !b.hits.length) return;
+	var newest = b.hits[0].ts || 0;
+	if (!lastHitTs) { lastHitTs = newest; return; } // на загрузке историю не отыгрываем
+	if (newest <= lastHitTs) return;
+	var rect = $('boss').getBoundingClientRect();
+	var fresh = b.hits.filter(function (x) { return (x.ts || 0) > lastHitTs; }).slice(0, 4);
+	lastHitTs = newest;
+	var fx = $('fx');
+	fresh.reverse().forEach(function (hit, i) {
+		var el = document.createElement('span');
+		el.className = 'dmg-pop' + (hit.crit ? ' crit' : '');
+		el.textContent = (hit.crit ? '✸ ' : '') + '−' + hit.dmg;
+		el.style.left = (rect.left + rect.width * (0.35 + Math.random() * 0.5)) + 'px';
+		el.style.top = (rect.top + rect.height * (0.35 + Math.random() * 0.3)) + 'px';
+		el.style.fontSize = Math.round((hit.crit ? 30 : 22) * scale) + 'px';
+		el.style.animationDelay = (i * 0.08) + 's';
+		fx.appendChild(el);
+	});
+	setTimeout(function () {
+		Array.prototype.forEach.call(fx.querySelectorAll('.dmg-pop'), function (x) { if (x.parentNode) x.remove(); });
+	}, 1600);
 }
 
 /* ---------------------------------------------------------------- события: всплывашки + звук */
