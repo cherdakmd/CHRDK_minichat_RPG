@@ -818,3 +818,18 @@
 - ВАЖНО: вычисление inBy/outBy ДО подсказки (сначала был ReferenceError-риск —
   var hoisting + Object.keys(undefined)); смоук в jsdom обеих веток ✓.
 - Тесты 46+29; версия 1.8.0-rc5.
+
+### 14.6 КОРЕНЬ проблемы «!герой молчит»: MiniChat — тоже чат (v1.8.0-rc6)
+- Раскопки: доку MiniChatAPI (github.com/MegaXa/MiniChatAPI) — Service передаётся
+  в Data.Service, и «MiniChat» — легальный сервис (чат самого окна MiniChat).
+- Симптом пользователя: писал !герой из окна MiniChat → Service='MiniChat' →
+  minichat был в NO_CHAT → платформа не фиксировалась → «Чаты» пусты →
+  reply('MiniChat') → broadcast → целей нет → ПОЛНАЯ ТИШИНА при зелёной точке.
+- Фикс: 'minichat' убран из NO_CHAT в bridge.js И в дубле server.js (для пульта).
+  Теперь сообщение из окна MiniChat: платформа «MiniChat» появляется в «Чатах»,
+  ответ уходит адресно в чат MiniChat, герой привязан к MiniChat:userId.
+- unknown остался в NO_CHAT (заглушка). Fallback-цепочка сервиса:
+  Service||Platform||Source||Network||Meta.*||Unknown. diag.unk + вердикт
+  'unk' «⚠ без платформы» + чип + подсказка (писать из чата платформы).
+- Тест моста: MiniChat фиксируется, Unknown нет, reply адресно в MiniChat.
+  Тесты 46 движка + 30 сервера.

@@ -50,7 +50,8 @@ var SERVER_DEFAULTS = {
 };
 
 // сервисы, в чат которых писать нельзя (дублирует список моста — для пульта)
-var NO_CHAT = ['minichat', 'unknown', 'donationalerts', 'donatepay', 'qiwidonate', 'donatty',
+// MiniChat — нормальный чат (стример тестирует из его окна)
+var NO_CHAT = ['unknown', 'donationalerts', 'donatepay', 'qiwidonate', 'donatty',
 	'donatestream', 'oda', 'streamengine', 'boosty', 'streamer.bot'];
 
 function merge(a, b) {
@@ -82,7 +83,7 @@ function createServer(opts) {
 	var demoMode = !!opts.demo; // режим теста с ботами (переключается с пульта, не сохраняется)
 
 	/* 📢 диагностика связи: сколько сообщений пришло и что с ними стало */
-	var diag = { msg: 0, cmd: 0, notCmd: 0, plain: 0, echo: 0, paused: 0, vote: 0, noText: 0, donations: 0 };
+	var diag = { msg: 0, cmd: 0, notCmd: 0, plain: 0, echo: 0, paused: 0, vote: 0, noText: 0, donations: 0, unk: 0 };
 	var diagLog = [];
 	function diagPush(verdict, m) {
 		diagLog.unshift({
@@ -209,6 +210,10 @@ function createServer(opts) {
 		else if (v === 'paused') diag.paused++;
 		else if (v === 'vote') diag.vote++;
 		else if (v === 'echo') diag.echo++;
+		if (String(m.service || '').toLowerCase() === 'unknown') { // MiniChat не передал платформу
+			diag.unk = (diag.unk || 0) + 1;
+			v = 'ok';
+		}
 		diagPush(v, m);
 		return v;
 	}

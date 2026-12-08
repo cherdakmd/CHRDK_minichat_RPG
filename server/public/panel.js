@@ -514,7 +514,7 @@ function render(st, force) {
 var DIAG_LABELS = {
 	ok: ['команда ✓', 'd-ok'], 'not-cmd': ['не команда', 'd-warn'], plain: ['без «!»', 'd-dim'],
 	echo: ['эхо бота', 'd-dim'], paused: ['⏸ пауза', 'd-warn'], vote: ['голос', 'd-dim'],
-	'no-text': ['⚠ без текста', 'd-bad'], empty: ['пусто', 'd-dim'],
+	'no-text': ['⚠ без текста', 'd-bad'], empty: ['пусто', 'd-dim'], unk: ['⚠ без платформы', 'd-warn'],
 };
 var lastDiagKey = '';
 function renderDiag(st, force) {
@@ -530,6 +530,7 @@ function renderDiag(st, force) {
 		['на паузе', d.paused || 0, d.paused ? 'd-warn' : ''],
 		['голосов', d.vote || 0, ''], ['донатов', d.donations || 0, ''],
 		['без текста', d.noText || 0, d.noText ? 'd-bad' : ''],
+		['без платформы', d.unk || 0, d.unk ? 'd-warn' : ''],
 	];
 	var ce = $('diag-counters');
 	if (ce) ce.innerHTML = counters.map(function (c) {
@@ -552,6 +553,7 @@ function renderDiag(st, force) {
 		else if (!d.cmd && d.paused) hint.innerHTML = '⏸ Игра на паузе — команды глотаются. Нажми «▶ Старт» сверху.';
 		else if (!d.cmd && d.notCmd) hint.innerHTML = 'Команды не распознаны — проверь написание (!герой, !удар). Список команд — во вкладке «?».';
 		else if (d.cmd && !sent.length) hint.innerHTML = '⚠ Команды исполняются, но бот <b>не отправил ни одного сообщения</b> — проверь тумблеры ответов в карточке «Чаты» выше и параметр «Куда отправлять» (sendVia) в Настройках.';
+		else if (d.unk && !sent.length) hint.innerHTML = '⚠ MiniChat передаёт сообщения <b>без платформы</b> (Service = Unknown) — бот не знает, куда отвечать. Напиши «!герой» из чата платформы (Twitch/YouTube), а не из окна MiniChat, или пришли скрин в issue.';
 		else if (d.cmd) hint.innerHTML = '✓ Команды доходят, исполняются и ответы уходят в чаты: ' +
 			(Object.keys(outBy).map(function (s) { return s + ' ×' + outBy[s]; }).join(', ') || '—') + '. Если в чате их не видно — смотри вкладку «Тест» → «Исходящие».';
 		else hint.innerHTML = '';
