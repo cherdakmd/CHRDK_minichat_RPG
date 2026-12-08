@@ -1,0 +1,10 @@
+{
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  },
+  "name": "minichat-chatrpg",
+  "private": true,
+  "scripts": {
+    "test": "node tests/test_chatrpg.js && node tests/test_server.js"
+  }
+}

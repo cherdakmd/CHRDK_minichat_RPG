@@ -7,6 +7,29 @@ var lastPlatforms = '';
 var settingsShown = false;
 
 function $(id) { return document.getElementById(id); }
+
+/* безопасный слушатель: отсутствие элемента не должно ронять весь пульт
+   (одна упавшая строка раньше убивала вкладки и SSE) */
+function on(id, ev, fn) {
+	var el = document.getElementById(id);
+	if (!el) {
+		if (window.console && console.warn) console.warn('пульт: нет элемента #' + id + ' — слушатель «' + ev + '» не повешен');
+		return;
+	}
+	el.addEventListener(ev, fn);
+}
+
+/* вкладки: делегирование на document, регистрируется САМЫМ ПЕРВЫМ —
+   переключение работает, даже если дальше по файлу что-то сломалось */
+document.addEventListener('click', function (e) {
+	var t = e.target.closest && e.target.closest('.tab');
+	if (!t || !t.dataset.tab) return;
+	document.querySelectorAll('.tab').forEach(function (x) { x.classList.remove('t-active'); });
+	document.querySelectorAll('.tab-section').forEach(function (x) { x.classList.remove('s-active'); });
+	t.classList.add('t-active');
+	var sec = document.querySelector('[data-section="' + t.dataset.tab + '"]');
+	if (sec) sec.classList.add('s-active');
+});
 function esc(s) {
 	return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
 		return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -527,7 +550,7 @@ function renderDiag(st, force) {
 			esc(e.name) + ': ' + esc(e.text || '') + ' <span class="' + l[1] + '">' + l[0] + '</span></div>';
 	}).join('') || '<div class="muted-sm">Пока ничего не приходило. Напиши !герой в чат — и здесь появится вердикт.</div>';
 }
-$('diag-test').addEventListener('click', function () {
+on('diag-test', 'click', function () {
 	cmd({ type: 'diagTest' }).then(function (r) {
 		if (r && r.ok) toast('Тест ушёл: вердикт «' + (r.verdict || 'ok') + '» — смотри журнал ниже');
 		else toast('Тест не прошёл: ' + (r && r.error || '?'));
@@ -620,31 +643,23 @@ function cbAct(act, id) {
 }
 
 /* ------------------------------------------------------------ события */
-document.querySelectorAll('.tab').forEach(function (t) {
-	t.addEventListener('click', function () {
-		document.querySelectorAll('.tab').forEach(function (x) { x.classList.remove('t-active'); });
-		document.querySelectorAll('.tab-section').forEach(function (x) { x.classList.remove('s-active'); });
-		t.classList.add('t-active');
-		document.querySelector('[data-section="' + t.dataset.tab + '"]').classList.add('s-active');
-	});
-});
 
-$('pause-btn').addEventListener('click', function () {
+on('pause-btn', 'click', function () {
 	if (!S) return;
 	cmd({ type: 'pause', value: !S.view.paused });
 });
-$('raid-random').addEventListener('click', function () { cmd({ type: 'raid' }); });
-$('raid-rare').addEventListener('click', function () { cmd({ type: 'raid', rare: true }).then(function () { toast('💎 Редкий босс (×1.5 HP и награды)'); }); });
-$('raid-summon').addEventListener('click', function () { cmd({ type: 'raid', bossId: $('raid-pick').value || null }); });
-$('event-start').addEventListener('click', function () { cmd({ type: 'event' }); });
-$('announce-send').addEventListener('click', function () {
+on('raid-random', 'click', function () { cmd({ type: 'raid' }); });
+on('raid-rare', 'click', function () { cmd({ type: 'raid', rare: true }).then(function () { toast('💎 Редкий босс (×1.5 HP и награды)'); }); });
+on('raid-summon', 'click', function () { cmd({ type: 'raid', bossId: $('raid-pick').value || null }); });
+on('event-start', 'click', function () { cmd({ type: 'event' }); });
+on('announce-send', 'click', function () {
 	var v = $('announce-text').value.trim();
 	if (!v) return;
 	cmd({ type: 'announce', text: v }).then(function () { $('announce-text').value = ''; toast('Отправлено в активные чаты'); });
 });
-$('announce-text').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('announce-send').click(); });
+on('announce-text', 'keydown', function (e) { if (e.key === 'Enter') $('announce-send').click(); });
 
-$('hero-search').addEventListener('input', function () { if (S) renderHeroes(S, true); });
+on('hero-search', 'input', function () { if (S) renderHeroes(S, true); });
 
 document.addEventListener('change', function (e) {
 	var el = e.target;
@@ -673,23 +688,23 @@ document.addEventListener('click', function (e) {
 document.addEventListener('input', function (e) {
 	if (e.target.dataset && e.target.dataset.set && e.target.dataset.set.indexOf('server:') === 0) updateOverlayUrl();
 });
-$('ov-fit').addEventListener('change', updateOverlayUrl);
-$('ov-sound').addEventListener('change', updateOverlayUrl);
-$('overlay-modules').addEventListener('change', updateOverlayUrl);
-$('overlay-copy').addEventListener('click', function () { copyOverlayUrl('overlay'); });
-$('boss-copy').addEventListener('click', function () { copyOverlayUrl('boss'); });
+on('ov-fit', 'change', updateOverlayUrl);
+on('ov-sound', 'change', updateOverlayUrl);
+on('overlay-modules', 'change', updateOverlayUrl);
+on('overlay-copy', 'click', function () { copyOverlayUrl('overlay'); });
+on('boss-copy', 'click', function () { copyOverlayUrl('boss'); });
 
 /* конструктор боссов: кнопки и живой превью */
-$('cb-save').addEventListener('click', cbSave);
-$('cb-clear').addEventListener('click', function () { cbFillForm(null); });
-$('cb-export').addEventListener('click', function () {
+on('cb-save', 'click', cbSave);
+on('cb-clear', 'click', function () { cbFillForm(null); });
+on('cb-export', 'click', function () {
 	var json = JSON.stringify(cbList());
 	$('cb-io').value = json;
 	if (navigator.clipboard && navigator.clipboard.writeText) {
 		navigator.clipboard.writeText(json).then(function () { toast('Набор боссов в поле и в буфере — передай друзьям'); }, function () { toast('Набор боссов в поле ниже — скопируй оттуда'); });
 	} else toast('Набор боссов в поле ниже — скопируй оттуда');
 });
-$('cb-io-btn').addEventListener('click', function () {
+on('cb-io-btn', 'click', function () {
 	var raw = ($('cb-io').value || '').trim();
 	if (!raw) { toast('Поле пустое — вставь JSON набора'); return; }
 	try {
@@ -721,21 +736,21 @@ function pvShow(kind) {
 	$('pv-ov').classList.toggle('btn-ghost', kind !== 'ov');
 	$('pv-boss').classList.toggle('btn-ghost', kind !== 'boss');
 }
-$('pv-ov').addEventListener('click', function () { pvShow('ov'); });
-$('pv-boss').addEventListener('click', function () { pvShow('boss'); });
-$('pv-refresh').addEventListener('click', function () { if (pvKind) pvShow(pvKind); });
-$('demo-ov-copy').addEventListener('click', function () { copyOverlayUrl('demo-ov'); });
-$('demo-boss-copy').addEventListener('click', function () { copyOverlayUrl('demo-boss'); });
+on('pv-ov', 'click', function () { pvShow('ov'); });
+on('pv-boss', 'click', function () { pvShow('boss'); });
+on('pv-refresh', 'click', function () { if (pvKind) pvShow(pvKind); });
+on('demo-ov-copy', 'click', function () { copyOverlayUrl('demo-ov'); });
+on('demo-boss-copy', 'click', function () { copyOverlayUrl('demo-boss'); });
 document.addEventListener('click', function (e) {
 	if (e.target.dataset && e.target.dataset.preset) applyOverlayPreset(e.target.dataset.preset);
 });
-$('demo-toggle').addEventListener('click', function () {
+on('demo-toggle', 'click', function () {
 	if (!S) return;
 	cmd({ type: 'demo', value: !S.demo }).then(function (r) {
 		toast(r.demo ? 'Боты включены — они играют сами' : 'Боты выключены');
 	});
 });
-$('import-file').addEventListener('change', function () {
+on('import-file', 'change', function () {
 	var f = this.files[0];
 	if (!f) return;
 	f.text().then(function (txt) { return cmd({ type: 'import', data: txt }); })
@@ -743,7 +758,7 @@ $('import-file').addEventListener('change', function () {
 		.catch(function (e) { toast('Импорт не удался: ' + e.message, true); });
 	this.value = '';
 });
-$('reset-progress').addEventListener('click', function () {
+on('reset-progress', 'click', function () {
 	var b = event.target;
 	if (b.dataset.confirm !== '1') {
 		b.dataset.confirm = '1';
