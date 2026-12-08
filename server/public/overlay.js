@@ -99,11 +99,16 @@ function effBase() {
 	return width;
 }
 function applySize() {
-	if (OV.fit) scale = Math.max(0.3, Math.min(3, window.innerWidth / effBase()));
-	else scale = OV.scale;
+	if (OV.fit) {
+		// подгонка и по ширине, и по высоте: колонка должна целиком влезать в источник.
+		// 720 — условная высота раскладки: топ + летопись + босс умещаются на глазах.
+		scale = Math.max(0.3, Math.min(3, Math.min(window.innerWidth / effBase(), window.innerHeight / 720)));
+	} else scale = OV.scale;
 	stage.style.transform = 'scale(' + scale + ')';
 	stage.style.height = (window.innerHeight / scale) + 'px';
 	stage.style.overflow = 'hidden';
+	// колонка по центру, если источник шире макета
+	stage.style.marginLeft = Math.max(0, (window.innerWidth - width * scale) / 2) + 'px';
 }
 window.addEventListener('resize', applySize);
 applyOV();

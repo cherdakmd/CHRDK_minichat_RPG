@@ -104,47 +104,79 @@
 
   <!-- ====================================================== НАСТРОЙКИ -->
   <section class="tab-section" data-section="settings">
-    <div class="card">
-      <div class="card-title">MiniChat и сервер</div>
-      <div id="server-settings" class="form-grid"></div>
-      <label class="check"><input type="checkbox" id="set-sendVia"> Отправлять через REST (POST /api) вместо WebSocket</label>
-    </div>
-    <div class="card">
-      <div class="card-title">Правила игры</div>
-      <div id="game-settings" class="form-grid"></div>
-      <label class="check"><input type="checkbox" id="set-voteWithoutPrefix"> Принимать «1», «2», «3» без «!» во время голосования</label>
-      <div class="row">
-        <button id="settings-save" class="btn">💾 Сохранить настройки</button>
-        <span id="settings-note" class="muted-sm"></span>
+    <details class="acc" open>
+      <summary>🖥 Оверлей для OBS<span class="acc-hint">адрес вставляется один раз — остальное обновляется само</span></summary>
+      <div class="acc-body">
+        <div class="row">
+          <input class="input" id="overlay-url" readonly style="flex:1">
+          <button id="overlay-copy" class="btn">📋 Скопировать</button>
+        </div>
+        <p class="muted-sm">Ссылка всегда одна и та же — копировать нужно только при первом добавлении
+        источника. Ручные параметры URL (?theme=…, ?size=…, ?hide=…) по-прежнему работают
+        и имеют приоритет над настройками здесь.</p>
+
+        <details class="acc acc-sub">
+          <summary>Вид и шрифт</summary>
+          <div class="acc-body">
+            <div id="ov-look"></div>
+            <div class="row"><button class="btn" data-save="ov-look">💾 Сохранить вид</button></div>
+          </div>
+        </details>
+
+        <details class="acc acc-sub">
+          <summary>Размеры</summary>
+          <div class="acc-body">
+            <div id="ov-size"></div>
+            <p class="muted-sm" style="margin:8px 0 4px"><b>Пресеты источника</b> (ширина макета):</p>
+            <div class="row">
+              <button class="btn btn-ghost" data-preset="phone">📱 Телефон (380)</button>
+              <button class="btn btn-ghost" data-preset="vertical">🖥 Вертикаль (560)</button>
+              <button class="btn btn-ghost" data-preset="wide">🖥 Широкий (700)</button>
+            </div>
+            <div class="row"><button class="btn" data-save="ov-size">💾 Сохранить размеры</button></div>
+          </div>
+        </details>
+
+        <details class="acc acc-sub">
+          <summary>Блоки на оверлее</summary>
+          <div class="acc-body">
+            <div id="overlay-modules"></div>
+            <p id="overlay-warn" class="warn" hidden>⚠ Все блоки скрыты — на оверлее останутся только всплывашки событий. Пустой источник в OBS выглядит как «ничего нет».</p>
+            <div class="row"><button class="btn" data-save="ov-modules">💾 Сохранить блоки</button></div>
+          </div>
+        </details>
+
+        <details class="acc acc-sub">
+          <summary>Звук и автоподгонка</summary>
+          <div class="acc-body">
+            <label class="check"><input type="checkbox" id="ov-fit"> Автоподгонка под размер источника (?fit=1)</label>
+            <label class="check"><input type="checkbox" id="ov-sound"> Звуки событий в оверлее</label>
+            <div class="row"><button class="btn" data-save="ov-switch">💾 Сохранить</button></div>
+          </div>
+        </details>
       </div>
-    </div>
-    <div class="card">
-      <div class="card-title">Оверлей для OBS</div>
-      <p class="muted-sm">Вставь адрес в источник «Браузер» <b>один раз</b> — дальше любые изменения
-      здесь применяются к сцене в OBS сами (новую ссылку генерировать не нужно).
-      Автоподгонка тянет оверлей под любой размер источника, а на телефоне сама сужает макет.</p>
-      <div id="overlay-settings" class="form-grid"></div>
-      <label class="check"><input type="checkbox" id="ov-fit"> Автоподгонка под размер источника (?fit=1)</label>
-      <label class="check"><input type="checkbox" id="ov-sound"> Звуки событий в оверлее</label>
-      <p class="muted-sm" style="margin:8px 0 4px"><b>Показывать блоки:</b></p>
-      <div id="overlay-modules"></div>
-      <p id="overlay-warn" class="warn" hidden>⚠ Все блоки скрыты — на оверлее останутся только всплывашки событий. Пустой источник в OBS выглядит как «ничего нет».</p>
-      <p class="muted-sm" style="margin:8px 0 4px"><b>Пресеты источника:</b></p>
-      <div class="row">
-        <button class="btn btn-ghost" data-preset="phone">📱 Телефон (380)</button>
-        <button class="btn btn-ghost" data-preset="vertical">🖥 Вертикаль (560)</button>
-        <button class="btn btn-ghost" data-preset="wide">🖥 Широкий (700)</button>
+    </details>
+
+    <details class="acc">
+      <summary>🎮 Правила игры</summary>
+      <div class="acc-body">
+        <div id="game-settings" class="form-grid"></div>
+        <label class="check"><input type="checkbox" id="set-voteWithoutPrefix"> Принимать «1», «2», «3» без «!» во время голосования</label>
+        <div class="row"><button class="btn" data-save="game">💾 Сохранить правила</button></div>
       </div>
-      <div class="row">
-        <input class="input" id="overlay-url" readonly style="flex:1">
-        <button id="overlay-copy" class="btn">📋 Скопировать</button>
+    </details>
+
+    <details class="acc">
+      <summary>🔌 MiniChat и сервер</summary>
+      <div class="acc-body">
+        <div id="server-settings" class="form-grid"></div>
+        <label class="check"><input type="checkbox" id="set-sendVia"> Отправлять через REST (POST /api) вместо WebSocket</label>
+        <div class="row"><button class="btn" data-save="server">💾 Сохранить</button><span id="settings-note" class="muted-sm"></span></div>
       </div>
-      <p class="muted-sm">Ссылка всегда одна и та же — копировать нужно только при первом добавлении
-      источника. Ручные параметры URL (?theme=…, ?size=…, ?hide=…) по-прежнему работают
-      и имеют приоритет над настройками здесь.</p>
-    </div>
-    <div class="card">
-      <div class="card-title">Прогресс</div>
+    </details>
+    <details class="acc">
+      <summary>💾 Прогресс</summary>
+      <div class="acc-body">
       <p class="muted-sm">Герои хранятся на сервере: <code>saves/heroes.json</code>, ежедневные копии —
       <code>saves/backups/</code>. Экспорт можно открыть на другой машине через «Импорт».</p>
       <div class="row">
@@ -153,12 +185,15 @@
         <button id="reset-progress" class="btn btn-danger">🗑 Сбросить прогресс</button>
       </div>
       <div id="backups-note" class="muted-sm"></div>
-    </div>
-    <div class="card">
-      <div class="card-title">О программе</div>
+      </div>
+    </details>
+    <details class="acc">
+      <summary>ℹ О программе</summary>
+      <div class="acc-body">
       <p class="muted-sm">Chat RPG <span id="ver"></span> · <a href="/classic" target="_blank">классическая версия для OBS без сервера</a> ·
       <a href="https://github.com/cherdakmd/CHRDK_minichat_RPG" target="_blank">GitHub</a></p>
-    </div>
+      </div>
+    </details>
   </section>
 
   <!-- ====================================================== ТЕСТ -->

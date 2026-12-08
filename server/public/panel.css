@@ -144,6 +144,26 @@ code { background: rgba(232,194,106,.12); border-radius: 4px; padding: 1px 5px; 
 .check-inline { display: inline-flex; margin: 4px 16px 2px 0; }
 .warn { margin-top: 8px; font-size: 13px; color: #FF9F43; }
 .warn[hidden] { display: none; }
+
+/* раскрывающиеся секции настроек */
+.acc {
+  border: 1px solid var(--line); border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03); margin-top: 10px; overflow: hidden;
+}
+.acc summary {
+  cursor: pointer; padding: 11px 14px; list-style: none; user-select: none;
+  display: flex; align-items: center; gap: 8px;
+  font: 700 15px var(--font-title); color: var(--gold);
+}
+.acc summary::-webkit-details-marker { display: none; }
+.acc summary::before { content: '▸'; color: var(--gold-2); transition: transform .18s; flex: none; }
+.acc[open] > summary::before { transform: rotate(90deg); }
+.acc-body { padding: 2px 14px 14px; }
+.acc-sub { margin: 8px 0 0; background: rgba(0, 0, 0, 0.18); }
+.acc-sub summary { padding: 9px 12px; font-size: 14px; }
+.acc-sub .acc-body { padding: 2px 12px 12px; }
+.acc-hint { margin-left: auto; font: 400 12px var(--font); color: var(--muted); text-align: right; }
+.acc .row { margin-top: 10px; }
 .file-label { display: inline-flex; align-items: center; }
 
 /* ------------------------------------------------ справка */
