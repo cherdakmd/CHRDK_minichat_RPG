@@ -445,15 +445,21 @@ function renderHelp(st, force) {
 }
 
 /* ------------------------------------------------------------ главный рендер */
-function renderBossSelect(st, force) {
-	if (!force) return;
-	$('raid-pick').innerHTML = '<option value="">— выбрать —</option>' +
+var lastBossKey = '';
+function renderBossSelect(st) {
+	// заполняем, когда список боссов изменился (force не нужен — список почти статичен)
+	var key = JSON.stringify(st.bosses || []);
+	if (key === lastBossKey) return;
+	lastBossKey = key;
+	var el = $('raid-pick');
+	if (!el) return;
+	el.innerHTML = '<option value="">— выбрать —</option>' +
 		(st.bosses || []).map(function (b) { return '<option value="' + esc(b.id) + '">' + b.icon + ' ' + esc(b.name) + '</option>'; }).join('');
 }
 
 function render(st, force) {
 	renderStatus(st);
-	renderBossSelect(st, force);
+	renderBossSelect(st);
 	renderBoss(st.view);
 	renderVote(st.view);
 	renderFeed(st.view);
@@ -514,9 +520,12 @@ document.addEventListener('keydown', function (e) {
 document.addEventListener('click', function (e) {
 	if (e.target.dataset && e.target.dataset.save) saveGroup(e.target.dataset.save);
 });
+// любое изменение полей настроек (в т.ч. оверлея) — пересобрать ссылку и предупреждение
+document.addEventListener('input', function (e) {
+	if (e.target.dataset && e.target.dataset.set && e.target.dataset.set.indexOf('server:') === 0) updateOverlayUrl();
+});
 $('ov-fit').addEventListener('change', updateOverlayUrl);
 $('ov-sound').addEventListener('change', updateOverlayUrl);
-$('overlay-settings').addEventListener('input', updateOverlayUrl);
 $('overlay-modules').addEventListener('change', updateOverlayUrl);
 $('overlay-copy').addEventListener('click', copyOverlayUrl);
 document.addEventListener('click', function (e) {
