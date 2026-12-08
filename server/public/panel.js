@@ -633,6 +633,25 @@ $('boss-copy').addEventListener('click', function () { copyOverlayUrl('boss'); }
 /* конструктор боссов: кнопки и живой превью */
 $('cb-save').addEventListener('click', cbSave);
 $('cb-clear').addEventListener('click', function () { cbFillForm(null); });
+$('cb-export').addEventListener('click', function () {
+	var json = JSON.stringify(cbList());
+	$('cb-io').value = json;
+	if (navigator.clipboard && navigator.clipboard.writeText) {
+		navigator.clipboard.writeText(json).then(function () { toast('Набор боссов в поле и в буфере — передай друзьям'); }, function () { toast('Набор боссов в поле ниже — скопируй оттуда'); });
+	} else toast('Набор боссов в поле ниже — скопируй оттуда');
+});
+$('cb-io-btn').addEventListener('click', function () {
+	var raw = ($('cb-io').value || '').trim();
+	if (!raw) { toast('Поле пустое — вставь JSON набора'); return; }
+	try {
+		var arr = JSON.parse(raw);
+		if (!Array.isArray(arr)) throw new Error('not array');
+		cmd({ type: 'bosses', list: arr }).then(function (r) {
+			if (r && r.ok === false) toast('Не вышло: ' + (r.error || '?'));
+			else toast('Набор загружен: ' + (r && r.count || arr.length) + ' боссов');
+		});
+	} catch (e) { toast('Это не JSON-массив — проверь вставку'); }
+});
 ['cb-name', 'cb-icon', 'cb-hp', 'cb-atk', 'cb-intro', 'cb-taunt', 'cb-rage', 'cb-death', 'cb-sprite', 'cb-aura', 'cb-weekend'].forEach(function (id) {
 	var el = document.getElementById(id);
 	if (!el) return;

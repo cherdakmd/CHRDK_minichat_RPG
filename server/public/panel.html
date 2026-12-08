@@ -88,7 +88,14 @@
         </div>
         <p class="muted-sm">HP и атака — базовые: масштаб под героев подставится сам.
         Спрайт берётся у готовых боссов; иконка-эмодзи — запасной вариант.
-        «Босс выходных» попадает в общий спавн только в субботу и воскресенье.</p>
+        В поле реплики боя можно задать несколько вариантов через «|» — босс будет
+        орать вперемешку. «Босс выходных» попадает в общий спавн только в субботу и воскресенье.</p>
+        <div class="row" style="margin-top:6px">
+          <button class="btn btn-ghost" id="cb-export">📋 Экспорт набора</button>
+          <button class="btn btn-ghost" id="cb-io-btn">📥 Загрузить из поля</button>
+        </div>
+        <textarea id="cb-io" class="input" rows="3" style="width:100%;margin-top:6px;font-family:monospace;font-size:0.78rem"
+          placeholder="«Экспорт» кладёт JSON всех своих боссов сюда и в буфер обмена. Вставь чужой JSON и нажми «Загрузить из поля» — набор заменится."></textarea>
       </div>
     </details>
     </div>

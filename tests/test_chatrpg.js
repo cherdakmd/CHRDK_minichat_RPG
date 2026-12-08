@@ -624,6 +624,7 @@ test('карточка победы: S.victory и view', function () {
 	var w = h.game.state.victory;
 	assert.ok(w && w.mvp === 'Max', 'карточка победы с MVP');
 	assert.ok(w.top.length >= 1 && w.top[0].name === 'Max', 'топ урона в карточке');
+	assert.ok(w.aura === '#E8C26A' && w.spr === '', 'спрайт/аура босса в карточке победы');
 	assert.strictEqual(h.game.view().victory, w);
 	h.game.spawnBoss('troll'); // новый босс — карточка ушла
 	assert.strictEqual(h.game.state.victory, null);
@@ -633,11 +634,14 @@ test('конструктор боссов: setCustomBosses, спавн, аура
 	var h = harness({ bossInterval: 0, eventInterval: 0 });
 	h.game.setCustomBosses([
 		{ id: 'custom-x', name: 'Куратор очереди', icon: '🎫', hp: 700, atk: 25,
-			intro: 'просит взять талончик!', taunt: 'ТАЛОНЫ НЕ ДЕЙСТВИТЕЛЬНЫ!', rage: 'В КОНЕЦ ОЧЕРЕДИ!', death: 'Кабинет… закрыт…', aura: '#4AC4B8', spr: 'goblin' },
+			intro: 'просит взять талончик!', taunt: 'ТАЛОНЫ НЕ ДЕЙСТВИТЕЛЬНЫ! | ВТОРАЯ РЕПЛИКА | | третья!', rage: 'В КОНЕЦ ОЧЕРЕДИ!', death: 'Кабинет… закрыт…', aura: '#4AC4B8', spr: 'goblin' },
 	]);
+	var stored = h.game.state; // taunts разбиты по «|» (пустые выброшены)
 	h.game.spawnBoss('custom-x');
 	var b = h.game.state.boss;
 	assert.ok(b && b.name === 'Куратор очереди', 'кастомный босс заспавнился');
+	assert.ok(b.taunts.length === 3, 'реплики боя разбиты по «|» → 3 варианта');
+	assert.ok(b.taunts[2] === 'третья!', 'пустые варианты выкинуты');
 	assert.strictEqual(b.aura, '#4AC4B8', 'аура из конструктора');
 	assert.strictEqual(b.spr, 'goblin', 'спрайт базового босса');
 	b.hp = Math.round(b.maxHp * 0.2);

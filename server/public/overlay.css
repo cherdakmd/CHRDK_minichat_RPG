@@ -363,3 +363,7 @@ body[data-font="system"]  { --font-title: system-ui, -apple-system, 'Segoe UI', 
 
 /* v1.7: аура босса — мягкое свечение карточки в его цвете (rage перекрывает) */
 .card.boss { box-shadow: 0 0 26px -8px var(--aura, rgba(0, 0, 0, .6)); }
+
+/* v1.7 rc2: аура босса на карточке победы — свечение в его цвете */
+.victory { box-shadow: 0 0 34px -6px var(--aura, rgba(232, 194, 106, .3)); }
+.victory-head { display: flex; align-items: center; gap: 10px; }

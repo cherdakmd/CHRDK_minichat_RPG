@@ -250,6 +250,7 @@ function render(v) {
 		lastQuoteTs = q.ts;
 	} else quoteEl.hidden = true;
 	var w = v.victory || null; // 🏆 карточка победы живёт 10 с
+	if (w) $('victory').style.setProperty('--aura', w.aura || 'rgba(232,194,106,.3)');
 	if (w && Date.now() - w.ts < 10000) {
 		$('victory').innerHTML = victoryHtml(w);
 		$('victory').hidden = false;
@@ -348,7 +349,8 @@ var lastQuoteTs = 0, lastVictoryTs = 0;
 
 /* 🏆 карточка победы: босс + топ-3 урона + MVP */
 function victoryHtml(w) {
-	return '<div class="victory-head">🏆 ' + esc(w.name) + ' повержен!</div>' +
+	return '<div class="victory-head"><span class="boss-icon">' + sprImg(w.spr || w.id, w.icon, 'spr-boss') + '</span>' +
+		'<b style="color:' + esc(w.aura || '#E8C26A') + '">' + esc(w.name) + '</b> повержен!</div>' +
 		(w.mvp ? '<div class="victory-mvp">👑 MVP: ' + esc(w.mvp) + '</div>' : '') +
 		'<div class="victory-top">' + (w.top || []).map(function (x, i) {
 			return '<div class="v-row"><span class="v-medal">' + (['🥇', '🥈', '🥉'][i] || '') + '</span>' +
@@ -653,7 +655,7 @@ function runDemo() {
 			}
 			if (boss.hp <= 0) {
 				var top = heroes.map(function (h) { return { name: h.name, dmg: 200 + Math.round(Math.random() * 400) }; }).sort(function (a, b2) { return b2.dmg - a.dmg; }).slice(0, 3);
-				victory = { id: boss.id, name: boss.name, icon: boss.icon, mvp: top[0].name, ts: t, top: top };
+				victory = { id: boss.id, name: boss.name, icon: boss.icon, mvp: top[0].name, ts: t, top: top, aura: boss.aura };
 				feedPush('🏆 ' + boss.name + ' повержен! MVP: ' + top[0].name, '🏆');
 				boss = null; idle = 5;
 			}
@@ -661,7 +663,7 @@ function runDemo() {
 			idle--;
 		} else {
 			var bdef = BOSSES[Math.floor(Math.random() * BOSSES.length)];
-			boss = { id: bdef[0], name: bdef[1], icon: bdef[2], intro: 'вышел на арену!', hp: 900, maxHp: 900, pct: 1, top: [], hits: [], fighters: 5, raged: false, quote: null };
+			boss = { id: bdef[0], name: bdef[1], icon: bdef[2], aura: bdef[3], intro: 'вышел на арену!', hp: 900, maxHp: 900, pct: 1, top: [], hits: [], fighters: 5, raged: false, quote: null };
 			heroes.forEach(function (h) { h.hp = h.maxHp; h.down = false; });
 			victory = null;
 			feedPush(boss.icon + ' ' + boss.name + ': РЕЙД! Все в бой!', '⚔');

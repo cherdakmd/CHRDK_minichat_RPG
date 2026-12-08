@@ -923,18 +923,22 @@
 		var customBosses = [];
 		function setCustomBosses(list) {
 			if (!Array.isArray(list)) list = [];
-			customBosses = list.slice(0, 30).map(function (c, i) {
-				c = c && typeof c === 'object' ? c : {};
-				return {
-					id: String(c.id || 'custom-' + (i + 1)).slice(0, 40),
-					name: String(c.name || 'Безымянный босс').slice(0, 40),
-					icon: String(c.icon || '👹').slice(0, 8),
-					hp: Math.max(50, Math.min(500000, Math.round(Number(c.hp) || 500))),
-					atk: Math.max(1, Math.min(1000, Math.round(Number(c.atk) || 20))),
-					intro: String(c.intro || 'вышел из тени и жаждет боя!').slice(0, 200),
-					rage: String(c.rage || 'РААААВ!').slice(0, 120),
-					death: String(c.death || 'Это… не конец…').slice(0, 120),
-					taunts: [String(c.taunt || 'РРРААВ!').slice(0, 80)],
+				customBosses = list.slice(0, 30).map(function (c, i) {
+					c = c && typeof c === 'object' ? c : {};
+					var taunts = String(c.taunt || 'РРРААВ!').split('|').slice(0, 3).map(function (t) {
+						return t.trim().slice(0, 80);
+					}).filter(function (t) { return t; });
+					if (!taunts.length) taunts = ['РРРААВ!'];
+					return {
+						id: String(c.id || 'custom-' + (i + 1)).slice(0, 40),
+						name: String(c.name || 'Безымянный босс').slice(0, 40),
+						icon: String(c.icon || '👹').slice(0, 8),
+						hp: Math.max(50, Math.min(500000, Math.round(Number(c.hp) || 500))),
+						atk: Math.max(1, Math.min(1000, Math.round(Number(c.atk) || 20))),
+						intro: String(c.intro || 'вышел из тени и жаждет боя!').slice(0, 200),
+						rage: String(c.rage || 'РААААВ!').slice(0, 120),
+						death: String(c.death || 'Это… не конец…').slice(0, 120),
+						taunts: taunts,
 					aura: /^#[0-9a-fA-F]{6}$/.test(String(c.aura || '')) ? String(c.aura) : '#B967FF',
 					spr: String(c.spr || '').slice(0, 30),
 					weekendOnly: !!c.weekendOnly,
@@ -1582,6 +1586,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.7.0-rc1',
+		version: '1.7.0-rc2',
 	};
 }));
