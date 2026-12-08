@@ -393,6 +393,18 @@ function createServer(opts) {
 	// пульс игры: тик движка раз в секунду (рейды, атаки босса, автосохранение)
 	timers.push(setInterval(function () { game.tick(); }, 1000));
 	// SSE-поток состояния раз в секунду
+	var ovInfo = function () {
+		return {
+			theme: settings.overlayTheme, font: settings.overlayFont,
+			size: Math.max(0.6, Math.min(1.9, (Number(settings.overlaySize) || 100) / 100)),
+			tsize: Math.max(0.6, Math.min(2, (Number(settings.overlayToastSize) || 100) / 100)),
+			toast: Math.max(2, Math.min(30, Number(settings.overlayToastTime) || 5)),
+			hide: settings.overlayHide || '', fit: !!settings.overlayFit,
+			scale: Math.max(0.3, Math.min(3, Number(settings.overlayScale) || 1)),
+			width: Math.max(260, Math.min(1100, Number(settings.overlayWidth) || 560)),
+			sound: !!settings.overlaySound,
+		};
+	};
 	timers.push(setInterval(function () {
 		if (bridge && bridge.setView) bridge.setView(game.view());
 		if (!sseClients.length) return;
@@ -403,6 +415,7 @@ function createServer(opts) {
 			demo: demoMode,
 			services: serviceInfo(),
 			events: eventLog,
+			ov: ovInfo(),
 		}) + '\n\n';
 		sseClients = sseClients.filter(function (r) { return !r.destroyed && r.writableLength < 1e6; });
 		sseClients.forEach(function (r) { try { r.write(payload); } catch (e) { /* закроется сама */ } });

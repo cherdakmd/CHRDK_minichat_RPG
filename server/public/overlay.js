@@ -16,55 +16,82 @@ function fmtSec(s) {
 // параметры
 var qs = new URLSearchParams(location.search);
 var THEMES = ['classic', 'pixel', 'neon', 'parchment', 'terminal', 'winter'];
-var theme = qs.get('theme');
-if (!theme) {
-	try { theme = localStorage.getItem('chatrpg.overlayTheme'); } catch (e) { /* приватный режим */ }
-}
-if (!theme || THEMES.indexOf(theme) < 0) theme = 'classic';
-document.body.dataset.theme = theme;
-try { localStorage.setItem('chatrpg.overlayTheme', theme); } catch (e) { /* ладно */ }
-var scale = Math.min(3, Math.max(0.3, parseFloat(qs.get('scale')) || 1));
-var width = Math.min(1100, Math.max(260, parseInt(qs.get('w'), 10) || 560));
-var FIT = qs.get('fit') === '1';
+var FONTS = ['game', 'pixel', 'arial', 'verdana', 'system'];
 var stage = $('stage');
 
-/* модульность: какие блоки показывать (?hide=boss,vote,ritual,buffs,top,feed,idle,count) */
-var VIS = { boss: true, vote: true, ritual: true, buffs: true, top: true, feed: true, idle: true, count: true };
-(qs.get('hide') || '').split(',').forEach(function (k) {
-	if (k && k in VIS) VIS[k] = false;
-});
-if (!VIS.top) $('top-card').hidden = true;
-if (!VIS.feed) $('feed-card').hidden = true;
+/* ============================================================
+   Настройки оверлея приходят с сервера (SSE, поле `ov`) и
+   применяются на лету — менять ссылку в OBS не нужно.
+   Параметры URL (?theme=?size=…) — ручной приоритет: они
+   перекрывают серверные и не дают им перезаписать себя.
+   ============================================================ */
+var OVD = { theme: 'classic', font: 'game', size: 1, tsize: 1, toast: 5, hide: '', fit: true, scale: 1, width: 560, sound: true };
+var OV = {};
+try { OV = JSON.parse(localStorage.getItem('chatrpg.ov') || '{}'); } catch (e) { OV = {}; }
+for (var ok in OVD) if (!(ok in OV) || OV[ok] == null) OV[ok] = OVD[ok];
 
-// защита от «пустого экрана»: все блоки скрыты — объясняем, что это настройка, а не поломка
-var anyVisible = Object.keys(VIS).some(function (k) { return VIS[k]; });
-if (!anyVisible) {
-	var note = document.createElement('div');
-	note.className = 'empty-note';
-	note.textContent = 'Все блоки скрыты настройками (?hide=…) — здесь будут только всплывашки событий. Вернуть блоки: пульт → Настройки → «Оверлей для OBS».';
-	$('stage').appendChild(note);
+// что задано вручную в адресе — то главнее настроек сервера
+var MANUAL = {};
+['theme', 'font', 'size', 'tsize', 'toast', 'hide', 'fit', 'scale', 'w', 'sound'].forEach(function (k) {
+	if (qs.has(k)) MANUAL[k] = true;
+});
+if (qs.has('w')) OV.width = Math.min(1100, Math.max(260, parseInt(qs.get('w'), 10) || 560));
+if (qs.has('scale')) OV.scale = Math.min(3, Math.max(0.3, parseFloat(qs.get('scale')) || 1));
+if (qs.has('theme') && THEMES.indexOf(qs.get('theme')) >= 0) OV.theme = qs.get('theme');
+if (qs.has('font') && FONTS.indexOf(qs.get('font')) >= 0) OV.font = qs.get('font');
+if (qs.has('size')) OV.size = Math.min(1.9, Math.max(0.6, parseFloat(qs.get('size')) || 1));
+if (qs.has('tsize')) OV.tsize = Math.min(2, Math.max(0.6, parseFloat(qs.get('tsize')) || 1));
+if (qs.has('toast')) OV.toast = Math.min(30, Math.max(2, parseFloat(qs.get('toast')) || 5));
+if (qs.has('hide')) OV.hide = qs.get('hide');
+if (qs.has('fit')) OV.fit = qs.get('fit') === '1';
+if (qs.has('sound')) OV.sound = qs.get('sound') !== '0';
+
+var VIS = { boss: true, vote: true, ritual: true, buffs: true, top: true, feed: true, idle: true, count: true };
+var scale = OV.scale, width = OV.width;
+var lastView = null, snowDone = false;
+
+// заметка «все блоки скрыты» — создаётся сразу, показывается по VIS
+var note = document.createElement('div');
+note.className = 'empty-note';
+note.hidden = true;
+note.textContent = 'Все блоки скрыты настройками — здесь будут только всплывашки событий. Вернуть блоки: пульт → Настройки → «Оверлей для OBS».';
+$('stage').appendChild(note);
+
+/* применить текущий OV к странице (вызывается на старте и при каждом SSE) */
+function applyOV() {
+	if (THEMES.indexOf(OV.theme) < 0) OV.theme = 'classic';
+	if (FONTS.indexOf(OV.font) < 0) OV.font = 'game';
+	OV.size = Math.max(0.6, Math.min(1.9, Number(OV.size) || 1));
+	OV.tsize = Math.max(0.6, Math.min(2, Number(OV.tsize) || 1));
+	OV.toast = Math.max(2, Math.min(30, Number(OV.toast) || 5));
+	OV.scale = Math.max(0.3, Math.min(3, Number(OV.scale) || 1));
+	OV.width = Math.max(260, Math.min(1100, parseInt(OV.width, 10) || 560));
+	var theme = OV.theme;
+	document.body.dataset.theme = theme;
+	try { localStorage.setItem('chatrpg.ov', JSON.stringify(OV)); } catch (e) { /* приватный режим */ }
+	if (OV.font !== 'game') document.body.dataset.font = OV.font; else delete document.body.dataset.font;
+	document.documentElement.style.fontSize = Math.round(19 * OV.size) + 'px';
+	$('toasts').style.setProperty('--toast-scale', OV.tsize);
+	$('toasts').style.setProperty('--toast-life', OV.toast + 's');
+
+	var hidden = {};
+	String(OV.hide || '').split(',').forEach(function (k) { if (k) hidden[k] = true; });
+	Object.keys(VIS).forEach(function (k) { VIS[k] = !hidden[k]; });
+
+	width = Math.min(1100, Math.max(260, parseInt(OV.width, 10) || 560));
+	stage.style.width = width + 'px';
+	applySize();
+	initSnow();
+	applyVis();
 }
 
-/* шрифт (?font=game|pixel|arial|verdana|system) */
-var FONTS = ['game', 'pixel', 'arial', 'verdana', 'system'];
-var font = qs.get('font');
-if (FONTS.indexOf(font) >= 0 && font !== 'game') document.body.dataset.font = font;
+/* модули: показать/спрятать карточки под текущий VIS */
+function applyVis() {
+	if (lastView) render(lastView); // до первого кадра render() расставит сам
+}
 
-/* размер текста (?size=1.2 → 120%: растёт всё от корня rem) */
-var sizeK = Math.min(1.9, Math.max(0.6, parseFloat(qs.get('size')) || 1));
-if (sizeK !== 1) document.documentElement.style.fontSize = Math.round(19 * sizeK) + 'px';
-
-/* размер всплывашек (?tsize=1.3) и их время жизни (?toast=8 сек) */
-var toastK = Math.min(2, Math.max(0.6, parseFloat(qs.get('tsize')) || 1));
-if (toastK !== 1) $('toasts').style.setProperty('--toast-scale', toastK);
-var toastLife = Math.min(30, Math.max(2, parseFloat(qs.get('toast')) || 5));
-if (toastLife !== 5) $('toasts').style.setProperty('--toast-life', toastLife + 's');
-
-stage.style.width = width + 'px';
-
-// ?fit=1 — подгонка под размер источника OBS: ширина макета всегда 560,
-// масштаб считается из реальной ширины окна и обновляется при resize.
-// Телефон/узкий источник: база сужается до 420/360 — текст остаётся крупным.
+// ?fit=1 — подгонка под размер источника OBS: масштаб из реальной ширины окна,
+// пересчёт на resize. Телефон/узкий источник: база сужается до 420/360.
 function effBase() {
 	var w = window.innerWidth;
 	if (w < 380) return Math.min(width, 360);
@@ -72,14 +99,14 @@ function effBase() {
 	return width;
 }
 function applySize() {
-	if (FIT) scale = Math.max(0.3, Math.min(3, window.innerWidth / effBase()));
+	if (OV.fit) scale = Math.max(0.3, Math.min(3, window.innerWidth / effBase()));
+	else scale = OV.scale;
 	stage.style.transform = 'scale(' + scale + ')';
 	stage.style.height = (window.innerHeight / scale) + 'px';
 	stage.style.overflow = 'hidden';
 }
-applySize();
 window.addEventListener('resize', applySize);
-initSnow();
+applyOV();
 
 var last = '';
 
@@ -145,6 +172,9 @@ function feedHtml(feed) {
 }
 
 function render(v) {
+	$('top-card').hidden = !VIS.top;
+	$('feed-card').hidden = !VIS.feed;
+	note.hidden = Object.keys(VIS).some(function (k) { return VIS[k]; });
 	$('boss').hidden = !v.boss || !VIS.boss;
 	if (v.boss && VIS.boss) $('boss').innerHTML = bossHtml(v.boss);
 	$('vote').hidden = !v.vote || !VIS.vote;
@@ -168,6 +198,7 @@ function render(v) {
 		strip.hidden = false;
 		strip.innerHTML = 'рейд через ' + fmtSec(v.nextBossIn) + e;
 	} else strip.hidden = true;
+	lastView = v;
 }
 
 /* ---------------------------------------------------------------- события: всплывашки + звук */
@@ -191,10 +222,9 @@ var EVENT_STYLE = {
 var audioCtx = null;
 var lastEventTs = 0;
 var lastTypeAt = {}; // троттлинг однотипных всплывашек
-var SOUND_OFF = qs.get('sound') === '0'; // ?sound=0 — совсем без звука
 
 function ensureAudio() {
-	if (SOUND_OFF) return null;
+	if (!OV.sound) return null;
 	if (!audioCtx) {
 		try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
 	}
@@ -207,7 +237,7 @@ function ensureAudio() {
 }
 
 function playSound(seq) {
-	if (SOUND_OFF) return;
+	if (!OV.sound) return;
 	var ctx = ensureAudio();
 	if (!ctx) return;
 	var t0 = ctx.currentTime;
@@ -269,7 +299,8 @@ function confetti(colors) {
 
 /* снегопад для зимней темы */
 function initSnow() {
-	if (theme !== 'winter') return;
+	if (document.body.dataset.theme !== 'winter' || snowDone) return;
+	snowDone = true;
 	var fx = $('fx');
 	for (var i = 0; i < 40; i++) {
 		var f = document.createElement('span');
@@ -313,6 +344,15 @@ function connect() {
 			var key = JSON.stringify(d.view);
 			if (key !== last) { last = key; render(d.view); }
 			if (d.events) processEvents(d.events);
+			// живые настройки: пульт изменил — сцена в OBS сама обновилась
+			if (d.ov && typeof d.ov === 'object') {
+				var changed = false;
+				for (var k in d.ov) {
+					if (k in MANUAL) continue; // заданное в URL сильнее сервера
+					if (OV[k] !== d.ov[k]) { OV[k] = d.ov[k]; changed = true; }
+				}
+				if (changed) applyOV();
+			}
 		} catch (e) { /* пропускаем */ }
 	};
 	es.onerror = function () { es.close(); setTimeout(connect, 3000); };

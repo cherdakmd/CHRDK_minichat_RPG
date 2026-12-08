@@ -324,31 +324,8 @@ function overlayHideList() {
 }
 
 function overlayUrl() {
-	var p = [], sv = S && S.settings ? S.settings.server : {};
-	var fit = $('ov-fit') ? $('ov-fit').checked : (sv.overlayFit !== false);
-	var sound = $('ov-sound') ? $('ov-sound').checked : (sv.overlaySound !== false);
-	var theme = ovVal('overlayTheme', sv.overlayTheme || 'classic');
-	var font = ovVal('overlayFont', sv.overlayFont || 'game');
-	var size = ovVal('overlaySize', 100);
-	var tsize = ovVal('overlayToastSize', 100);
-	var ttime = ovVal('overlayToastTime', 5);
-	if (theme && theme !== 'classic') p.push('theme=' + encodeURIComponent(theme));
-	if (font && font !== 'game') p.push('font=' + encodeURIComponent(font));
-	if (size !== 100) p.push('size=' + (size / 100));
-	if (tsize !== 100) p.push('tsize=' + (tsize / 100));
-	if (ttime !== 5) p.push('toast=' + ttime);
-	var hide = overlayHideList();
-	if (hide) p.push('hide=' + hide);
-	if (fit) {
-		p.push('fit=1');
-	} else {
-		var sc = ovVal('overlayScale', 1) || 1;
-		var w = ovVal('overlayWidth', 560) || 560;
-		if (sc !== 1) p.push('scale=' + sc);
-		if (w !== 560) p.push('w=' + w);
-	}
-	if (!sound) p.push('sound=0');
-	return location.origin + '/overlay' + (p.length ? '?' + p.join('&') : '');
+	// настройки теперь применяются к сцене сами (SSE), ссылка всегда одна
+	return location.origin + '/overlay';
 }
 
 function updateOverlayUrl() {
@@ -362,12 +339,13 @@ function updateOverlayUrl() {
 }
 
 function applyOverlayPreset(name) {
-	var fit = $('ov-fit');
 	var w = document.querySelector('[data-set="server:overlayWidth"]');
-	if (name === 'phone' && w && fit) { w.value = 380; fit.checked = true; }
-	if (name === 'vertical' && w && fit) { w.value = 560; fit.checked = true; }
-	if (name === 'wide' && w && fit) { w.value = 700; fit.checked = true; }
+	if (!w) return;
+	if (name === 'phone') w.value = 380;
+	if (name === 'vertical') w.value = 560;
+	if (name === 'wide') w.value = 700;
 	updateOverlayUrl();
+	toast('Ширина «' + w.value + '» — нажми «Сохранить», сцена в OBS обновится сама');
 }
 
 function copyOverlayUrl() {

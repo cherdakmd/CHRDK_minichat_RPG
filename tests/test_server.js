@@ -250,6 +250,9 @@ function say(app, name, text, service, roles) {
 		assert.ok(chunks.indexOf('data:') >= 0, 'первый пакет SSE получен');
 		var payload = JSON.parse(chunks.split('data:')[1].split('\n')[0]);
 		assert.ok(payload.view && typeof payload.view.heroCount === 'number');
+		assert.ok(payload.ov && payload.ov.theme === 'classic' && payload.ov.width === 560,
+			'настройки оверлея в SSE-потоке (ov): ' + JSON.stringify(payload.ov));
+		assert.equal(payload.ov.size, 1, 'размер текста нормализован в множитель');
 	});
 
 	await test('экспорт и импорт прогресса', async function () {
