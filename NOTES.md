@@ -605,3 +605,16 @@
 - Пульт: в «Оверлей для OBS» вторая кнопка «🎯 Скопировать босс-адрес» (boss-copy,
   /boss). Тесты: ID-защита дополнена boss-copy; новый тест /boss (200, шкала,
   эффекты в js/css). Версия 1.6.0-rc9.
+
+### 12.8 Пиксель-спрайты классов и боссов (v1.6.0-rc10)
+- tools/gen_sprites.py — генератор: 12 спрайтов 16×16 (warrior/mage/ranger/cleric +
+  goblin/troll/spider/lich/kraken/giant/demon/dragon) → SVG rect'ы shape-rendering
+  crispEdges (108 КБ на все, кэш max-age 3600). Запуск после правок: python3 tools/gen_sprites.py.
+- Маршрут /sprites/*.svg → public_(u.slice(1)) — сначала ошибочно repo() (корень
+  репо, 404; публичные файлы — server/public).
+- view: boss.id добавлен, top rows — clsId. overlay.js: SPRITES-карта + sprImg(kind,
+  emoji, cls) — img с alt/title=эмодзи; при незнакомом kind — эмодзи (fallback).
+  topHtml (spr-hero 1.35em), bossHtml (spr-boss 2.1em), boss.js bb-icon (clamp).
+- CSS: .spr image-rendering: pixelated (SVG crispEdges и так чёткий — pixelated
+  для совместимости). docs/sprites-preview.svg — превью-листок.
+- Тест: /sprites/dragon.svg 200 + валидный SVG + warrior.svg на диске.

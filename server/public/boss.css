@@ -31,6 +31,7 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; c
   text-shadow: 0 0 18px rgba(0,0,0,.9), 0 2px 4px rgba(0,0,0,.8);
 }
 .bb-name span { font-size: clamp(26px, 5.5vh, 56px); }
+.bb-name .spr { width: clamp(26px, 5.5vh, 56px); height: clamp(26px, 5.5vh, 56px); image-rendering: pixelated; }
 .bb-track {
   position: relative; height: clamp(10px, 1.9vh, 20px);
   background: rgba(0, 0, 0, 0.62);

@@ -126,6 +126,13 @@ applyOV();
 
 var last = '';
 
+/* пиксель-спрайты (server/public/sprites/*.svg): классы и боссы */
+var SPRITES = { warrior: 1, mage: 1, ranger: 1, cleric: 1, goblin: 1, troll: 1, spider: 1, lich: 1, kraken: 1, giant: 1, demon: 1, dragon: 1 };
+function sprImg(kind, emoji, cls) {
+	if (!kind || !SPRITES[kind]) return esc(emoji || '');
+	return '<img class="spr ' + (cls || '') + '" src="/sprites/' + kind + '.svg" alt="' + esc(emoji || '') + '" title="' + esc(emoji || '') + '">';
+}
+
 function bossHtml(b) {
 	var pct = Math.max(0, Math.min(1, b.pct));
 	var hue = Math.round(pct * 110); // 110 (зелёный) → 0 (красный)
@@ -135,7 +142,7 @@ function bossHtml(b) {
 	var top = (b.top || []).map(function (t, i) {
 		return '<span' + (i === 0 ? ' class="mvp"' : '') + '>' + (i === 0 ? '👑 ' : '') + (i + 1) + '. <b>' + esc(t.name) + '</b> — ' + t.dmg + '</span>';
 	}).join('');
-	return '<div class="boss-head"><span class="boss-icon">' + b.icon + '</span>' +
+	return '<div class="boss-head"><span class="boss-icon">' + sprImg(b.id, b.icon, 'spr-boss') + '</span>' +
 		'<div class="boss-name"><b>' + esc(b.name) + '</b><span class="boss-timer">⏳ ' + fmtSec(b.left) + '</span></div></div>' +
 		bar +
 		'<div class="boss-foot"><span class="muted">❤ ' + b.hp + ' / ' + b.maxHp + '</span>' +
@@ -175,7 +182,7 @@ function topHtml(top) {
 	return top.map(function (h, i) {
 		var hpPct = h.maxHp ? Math.round(Math.max(0, h.hp) / h.maxHp * 100) : 100;
 		return '<div class="top-row"><span class="medal">' + medals[i] + '</span>' +
-			'<span>' + h.icon + '</span><span class="nm">' + esc(h.name) + (h.down ? ' <span class="down">✖</span>' : '') + '</span>' +
+			'<span class="ico">' + sprImg(h.clsId, h.icon, 'spr-hero') + '</span><span class="nm">' + esc(h.name) + (h.down ? ' <span class="down">✖</span>' : '') + '</span>' +
 			'<span class="lvl">' + h.level + ' ур · ' + h.gold + '💰</span>' +
 			'<span class="hpbar"><span style="width:' + hpPct + '%"></span></span></div>';
 	}).join('') || '<div class="muted">Героев пока нет — напишите !герой в чат!</div>';

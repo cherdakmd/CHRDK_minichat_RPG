@@ -1481,7 +1481,7 @@
 				active: activeHeroes().length,
 				stats: S.stats,
 				boss: b ? {
-					name: b.name, icon: b.icon, intro: b.intro, hp: Math.max(0, b.hp), maxHp: b.maxHp,
+					id: b.id, name: b.name, icon: b.icon, intro: b.intro, hp: Math.max(0, b.hp), maxHp: b.maxHp,
 					pct: Math.max(0, b.hp) / b.maxHp, left: Math.max(0, (b.endsAt - t) / 1000),
 					top: bossTop(3), hits: b.hits.slice(0, 8), fighters: Object.keys(b.damage).length,
 				} : null,
@@ -1494,10 +1494,10 @@
 				buffs: S.buffs.filter(function (x) { return x.until > t; }).map(function (x) {
 					return { name: x.name, desc: buffDesc(x), left: (x.until - t) / 1000 };
 				}),
-			top: topHeroes(5).map(function (h) {
-				return { name: h.name, icon: cls(h).icon, cls: cls(h).name, level: h.level, gold: h.gold, down: h.hp <= 0,
-					hp: Math.max(0, h.hp), maxHp: maxHp(h) };
-			}),
+				top: topHeroes(5).map(function (h) {
+					return { name: h.name, icon: cls(h).icon, cls: cls(h).name, clsId: h.cls, level: h.level, gold: h.gold, down: h.hp <= 0,
+						hp: Math.max(0, h.hp), maxHp: maxHp(h) };
+				}),
 				feed: S.feed.slice(0, 8),
 				ritual: cfg.viewerSummon && !b && !v && cfg.summonTarget > 0 ? {
 					count: S.ritual.count,
@@ -1530,6 +1530,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.6.0-rc9',
+		version: '1.6.0-rc10',
 	};
 }));
