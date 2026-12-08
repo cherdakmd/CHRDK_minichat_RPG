@@ -1590,6 +1590,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.7.0-rc3',
+		version: '1.7.0',
 	};
 }));
