@@ -346,7 +346,7 @@ function say(app, name, text, service, roles) {
 		var OrigWS = global.WebSocket;
 		global.WebSocket = function () { this.readyState = 1; this.send = function () {}; this.close = function () {}; };
 		try {
-			var b = new Bridge.MinichatBridge({ sendInterval: 1e9, maxLen: 450 });
+			var b = new Bridge.MinichatBridge({ sendInterval: 1000, maxLen: 450 });
 			// сообщение из окна MiniChat: сервис MiniChat больше не в NO_CHAT
 			b.handle({ Type: 'Message', Data: { Service: 'MiniChat', UserName: 'dedworkshop', UserID: '1', MessageKit: [{ Type: 'Text', Data: { Text: '!герой' } }] } });
 			assert.ok(b.services.MiniChat, 'сервис MiniChat зафиксирован в платформах');
@@ -360,6 +360,7 @@ function say(app, name, text, service, roles) {
 			b.flush();
 			assert.equal(sentTo, 'MiniChat', 'ответ адресуется в MiniChat');
 		} finally {
+			if (b) b.stop(); // гасим setInterval моста — иначе процесс не завершится (урок CI)
 			global.WebSocket = OrigWS;
 		}
 	});
