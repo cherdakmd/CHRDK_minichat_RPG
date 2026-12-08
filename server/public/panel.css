@@ -200,3 +200,18 @@ code { background: rgba(232,194,106,.12); border-radius: 4px; padding: 1px 5px; 
 .cb-preview-row { align-items: center; margin-top: 10px; }
 .cb-preview { display: inline-flex; align-items: center; min-height: 48px; }
 .cb-weekend { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 0.9rem; }
+
+/* 📢 диагностика связи */
+.diag-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.diag-chip {
+  border: 1px solid rgba(255,255,255,.14); border-radius: 999px;
+  padding: 4px 12px; font-size: 0.85rem; color: var(--ink);
+}
+.diag-chip b { margin-right: 4px; }
+.diag-chip.d-ok { border-color: rgba(110, 230, 140, .5); }
+.diag-chip.d-warn { border-color: rgba(255, 190, 70, .6); }
+.diag-chip.d-bad { border-color: rgba(255, 90, 95, .7); color: #FF9AA0; }
+.feed-item .d-ok { color: #7FE3B0; }
+.feed-item .d-warn { color: #FFD75A; }
+.feed-item .d-bad { color: #FF7A80; font-weight: 700; }
+.feed-item .d-dim { color: var(--muted); }

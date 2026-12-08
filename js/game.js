@@ -1428,45 +1428,46 @@
 		}
 
 		/* ================================================= вход */
-		function onMessage(m) {
-			if (!m || !m.text) return;
+		function onMessage(m) { // возвращает вердикт для диагностики связи (v1.8-rc3)
+			if (!m || !m.text) return 'empty';
 			var text = String(m.text).trim();
 			var ctx = {
 				service: m.service || 'Chat', userId: m.userId || '', name: String(m.name || 'Аноним').trim() || 'Аноним',
 				roles: m.roles || [],
 			};
 			// сообщения самого бота (на всякий случай: они не начинаются с «!»)
-			if (cfg.tag && text.indexOf(cfg.tag) === 0) return;
+			if (cfg.tag && text.indexOf(cfg.tag) === 0) return 'echo';
 
 			// «1» / «2» / «3» без восклицательного знака во время голосования
 			if (S.vote && !S.paused && cfg.voteWithoutPrefix && /^[1-9]$/.test(text)) {
 				castVote(ctx, +text);
-				return;
+				return 'vote';
 			}
-			if (text.charAt(0) !== '!') return;
+			if (text.charAt(0) !== '!') return 'plain';
 			var parts = text.slice(1).trim().split(/\s+/);
 			var name = norm(parts.shift());
-			if (!name) return;
+			if (!name) return 'empty';
 
 			if (/^[1-9]$/.test(name)) {
 				if (!S.paused) castVote(ctx, +name);
-				return;
+				return 'vote';
 			}
 			var cmd = CMD[name];
-			if (!cmd) return;
-			if (cmd === 'help' && parts.length && adminRpg(ctx, parts)) return;
+			if (!cmd) return 'not-cmd';
+			if (cmd === 'help' && parts.length && adminRpg(ctx, parts)) return 'ok';
 			if (S.paused) {
 				if (cmd === 'help' && heroOf(ctx) && cdLeft(heroOf(ctx), 'paused', 60) <= 0) {
 					startCd(heroOf(ctx), 'paused');
 					reply(ctx, 'игра на паузе ⏸');
 				}
-				return;
+				return 'paused';
 			}
 			try {
 				H[cmd](ctx, parts);
 			} catch (err) {
 				if (out.error) out.error(err);
 			}
+			return 'ok';
 		}
 
 		function onDonation(d) {
@@ -1702,6 +1703,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.8.0-rc2',
+		version: '1.8.0-rc3',
 	};
 }));

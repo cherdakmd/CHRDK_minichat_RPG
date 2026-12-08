@@ -81,6 +81,18 @@ function createServer(opts) {
 	var eventLog = [];  // события для всплывашек оверлея (последние 20)
 	var demoMode = !!opts.demo; // режим теста с ботами (переключается с пульта, не сохраняется)
 
+	/* 📢 диагностика связи: сколько сообщений пришло и что с ними стало */
+	var diag = { msg: 0, cmd: 0, notCmd: 0, plain: 0, echo: 0, paused: 0, vote: 0, noText: 0, donations: 0 };
+	var diagLog = [];
+	function diagPush(verdict, m) {
+		diagLog.unshift({
+			ts: Date.now(), verdict: verdict,
+			service: m.service || '?', name: m.name || '?',
+			text: String(m.text || '').slice(0, 60),
+		});
+		if (diagLog.length > 16) diagLog.length = 16;
+	}
+
 	function persistConfig() {
 		store.writeConfig({ server: settings, game: game.config });
 	}
@@ -144,8 +156,20 @@ function createServer(opts) {
 			maxLen: settings.maxLen,
 			rateLimitPerMin: settings.rateLimitPerMin,
 			onMessage: handleIncoming,
+			onDiag: function (d) { // 📢 от моста: сообщение без текста — опасный признак формата
+				if (d.kind === 'no-text') {
+					diag.noText++;
+					diagLog.unshift({
+						ts: Date.now(), verdict: 'no-text',
+						service: d.service, name: d.name,
+						text: '⚠ без текста (поля: ' + String(d.keys || '').slice(0, 70) + ')',
+					});
+					if (diagLog.length > 16) diagLog.length = 16;
+				}
+			},
 			onDonation: function (d) {
 				log('донат: ' + d.name + ' — ' + d.amount);
+				diag.donations++;
 				incomingLog.unshift({ service: d.service, name: d.name, text: '💰 ' + d.amount, ts: Date.now() });
 				if (incomingLog.length > 30) incomingLog.length = 30;
 				game.onDonation(d);
@@ -169,11 +193,24 @@ function createServer(opts) {
 	startBridge();
 
 	function handleIncoming(m) {
+		diag.msg++;
 		// эхо собственных ответов и «пустые» имена пропускаем
-		if (settings.botName && lower(m.name) === lower(settings.botName)) return;
+		if (settings.botName && lower(m.name) === lower(settings.botName)) {
+			diag.echo++;
+			diagPush('echo', m);
+			return 'echo';
+		}
 		incomingLog.unshift({ service: m.service, name: m.name, text: m.text, ts: Date.now() });
 		if (incomingLog.length > 30) incomingLog.length = 30;
-		game.onMessage(m);
+		var v = game.onMessage(m) || 'ok';
+		if (v === 'ok') diag.cmd++;
+		else if (v === 'not-cmd') diag.notCmd++;
+		else if (v === 'plain') diag.plain++;
+		else if (v === 'paused') diag.paused++;
+		else if (v === 'vote') diag.vote++;
+		else if (v === 'echo') diag.echo++;
+		diagPush(v, m);
+		return v;
 	}
 
 	/* ---------------- данные для пульта */
@@ -207,6 +244,8 @@ function createServer(opts) {
 			settings: { server: settings, game: game.config },
 			sentLog: sentLog,
 			incomingLog: incomingLog,
+			diag: diag,
+			diagLog: diagLog,
 			events: eventLog,
 			backups: store.listBackups(),
 			stats: game.state.stats,
@@ -256,6 +295,10 @@ function createServer(opts) {
 				settings.platforms[lower(body.service)] = { replies: !!body.replies };
 				persistConfig();
 				return { ok: true };
+			case 'diagTest': { // 🧪 самопроверка входа: сообщение движку как будто от зрителя
+				var v = handleIncoming({ service: 'minichat', userId: 'diag-test', name: 'Тест связи', text: '!рпг' });
+				return { ok: true, verdict: v };
+			}
 			case 'bosses': // конструктор боссов: полный список с пульта
 				if (!Array.isArray(body.list)) return { ok: false, error: 'нужен массив list' };
 				if (body.list.length > 30) return { ok: false, error: 'не больше 30 боссов' };

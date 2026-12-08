@@ -148,6 +148,19 @@
       Донат-сервисы (DonationAlerts, DonatePay, Boosty…) — только чтение, в них бот не пишет никогда.</p>
       <div id="platforms-list"></div>
     </div>
+
+    <div class="card">
+      <div class="card-title">📢 Диагностика связи</div>
+      <p class="muted-sm">Почему команды зрителей не доходят: сколько сообщений пришло от MiniChat
+      и что с ними стало. Счётчики живые — напиши <b>!герой</b> в чат и смотри, как меняются.</p>
+      <div id="diag-counters" class="diag-grid"></div>
+      <div id="diag-hint" class="muted-sm" style="margin:8px 0"></div>
+      <div class="row" style="margin-bottom:8px">
+        <button id="diag-test" class="btn btn-ghost">🧪 Тест входа (!рпг)</button>
+        <span class="muted-sm">движку уйдёт тестовое «!рпг» — в чатах появится строка помощи</span>
+      </div>
+      <div id="diag-log" class="feed feed-small"></div>
+    </div>
   </section>
 
   <!-- ====================================================== НАСТРОЙКИ -->
