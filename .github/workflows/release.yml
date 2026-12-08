@@ -36,6 +36,9 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: Chat RPG ${{ github.ref_name }}
           body_path: .github/release-notes.md
+          # rc-теги → пререлиз и не трогаем Latest; стабильные → полный релиз и Latest
+          prerelease: ${{ contains(github.ref_name, '-rc') }}
+          make_latest: ${{ contains(github.ref_name, '-rc') && 'false' || 'true' }}
           files: |
             dist/Minichat-ChatRPG.zip
             dist/SHA256SUMS.txt
