@@ -43,7 +43,7 @@ function pop(hit) {
 	wrap.appendChild(el);
 	setTimeout(function () { if (el.parentNode) el.remove(); }, 1300);
 	sparks(el);
-	if (crit) shake();
+	if (crit) { shake(); critGlow(); }
 }
 
 function sparks(el) {
@@ -69,6 +69,13 @@ function shake() {
 	wrap.classList.remove('shake');
 	void wrap.offsetWidth;
 	wrap.classList.add('shake');
+}
+
+var critGlowTimer = 0;
+function critGlow() { // красная вспышка по краям экрана на крите
+	wrap.classList.add('crit-glow');
+	if (critGlowTimer) clearTimeout(critGlowTimer);
+	critGlowTimer = setTimeout(function () { wrap.classList.remove('crit-glow'); }, 350);
 }
 
 /* ---------------- серия ударов ---------------- */

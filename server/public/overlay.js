@@ -208,6 +208,7 @@ function render(v) {
 	var count = $('top-count');
 	if (count) count.textContent = (VIS.count && v.heroCount) ? '⚔ героев: ' + v.heroCount + ' · в строю: ' + (v.active || 0) : '';
 	$('top').innerHTML = topHtml(v.top || []);
+	heroFx(v.top || []);
 	$('feed-list').innerHTML = feedHtml(v.feed);
 	renderRitual(v);
 
@@ -221,9 +222,66 @@ function render(v) {
 		strip.hidden = false;
 		strip.innerHTML = 'рейд через ' + fmtSec(v.nextBossIn) + e;
 	} else strip.hidden = true;
+	if (!firstRender && v.boss && !(lastView && lastView.boss)) { // босс вышел на сцену — вспышка сцены
+		var stEl = $('stage');
+		stEl.classList.remove('boss-in');
+		void stEl.offsetWidth;
+		stEl.classList.add('boss-in');
+	}
 	lastView = v;
 	applySize(); // содержимое выросло/усохло — пересчитать масштаб, чтобы ничего не обрезалось
+	firstRender = false;
 }
+
+/* живые эффекты рядов топа: уровень-вверх, золото, падение/подъём героя */
+var lastTop = null;
+function heroFx(top) {
+	var fx = $('fx');
+	var first = !lastTop;
+	var cur = {};
+	var made = [];
+	top.forEach(function (h, i) {
+		cur[h.name] = { level: h.level, gold: h.gold, down: !!h.down };
+		var row = $('top').children[i];
+		if (!row || first) return;
+		var p = lastTop[h.name];
+		if (!p) return; // новый герой — без эффектов
+		var pop = '', cls = '', flash = '';
+		if (!p.down && h.down) { pop = '✖ пал'; cls = ' fell'; flash = 'flash-down'; }
+		else if (p.down && !h.down) { pop = '✚ поднялся'; cls = ' revive'; flash = 'flash-up'; }
+		else if (h.level > p.level) { pop = '⭐ ' + h.level + ' ур.'; cls = ' lvl'; flash = 'flash-up'; }
+		else if (h.gold - p.gold >= 20) { pop = '+' + (h.gold - p.gold) + ' 💰'; cls = ' gold'; flash = 'flash-gold'; }
+		if (!pop) return;
+		var rect = row.getBoundingClientRect();
+		var el = document.createElement('span');
+		el.className = 'dmg-pop' + cls;
+		el.textContent = pop;
+		el.style.left = (rect.right - rect.width * 0.1) + 'px';
+		el.style.top = (rect.top + rect.height * 0.55) + 'px';
+		el.style.fontSize = Math.round(17 * scale) + 'px';
+		fx.appendChild(el);
+		made.push(el);
+		for (var s = 0; s < 4; s++) {
+			var sp = document.createElement('span');
+			sp.className = 'spark';
+			sp.style.left = (rect.left + rect.width * 0.82) + 'px';
+			sp.style.top = (rect.top + rect.height * 0.5) + 'px';
+			sp.style.setProperty('--ang', (s * 90 + Math.random() * 40) + 'deg');
+			sp.style.setProperty('--dist', (16 + Math.random() * 22) * scale + 'px');
+			fx.appendChild(sp);
+			made.push(sp);
+		}
+		row.classList.remove('flash-up', 'flash-down', 'flash-gold');
+		void row.offsetWidth;
+		row.classList.add(flash);
+	});
+	lastTop = cur;
+	if (made.length) setTimeout(function () {
+		made.forEach(function (x) { if (x.parentNode) x.remove(); });
+	}, 1600);
+}
+
+var firstRender = true;
 
 /* всплывающие цифры урона над боссом: новые hits → летящие «−N» + искры + тряска */
 var lastHitTs = 0;

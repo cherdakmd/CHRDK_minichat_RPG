@@ -1033,7 +1033,7 @@
 				healed += heal;
 				var rec = b.damage[h.key] || (b.damage[h.key] = { name: h.name, dmg: 0, heal: 0 });
 				rec.heal += healed;
-				log('boss', '✨ ' + h.name + ': Исцеление (+' + healed + ' HP' + (raised ? ', поднято: ' + raised : '') + ')');
+				log('boss', '✨ ' + h.name + ': Исцеление' + (healed || raised ? ' (+' + healed + ' HP' + (raised ? ', поднято: ' + raised : '') + ')' : ' — все целы'));
 				bossDamage(h.key, h.name, a * m, c.skill.name);
 			}
 		};
@@ -1530,6 +1530,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.6.0-rc10',
+		version: '1.6.0-rc11',
 	};
 }));

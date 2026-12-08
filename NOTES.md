@@ -618,3 +618,16 @@
 - CSS: .spr image-rendering: pixelated (SVG crispEdges и так чёткий — pixelated
   для совместимости). docs/sprites-preview.svg — превью-листок.
 - Тест: /sprites/dragon.svg 200 + валидный SVG + warrior.svg на диске.
+
+### 12.9 Живые эффекты рядов + мелочи (v1.6.0-rc11)
+- Жрец: когда лечить некого — «Исцеление — все целы» вместо «+0 HP».
+- release.yml: prerelease/make_latest автоматом от тега (rc → пререлиз, не трогает
+  Latest; стабильный тег → Latest). До этого rc10 приходилось править вручную.
+- overlay.js heroFx(): диф top-рядов по имени (lastTop) → .dmg-pop.lvl «⭐ N ур.» /
+  .gold «+N 💰» (порог 20) / .fell «✖ пал» / .revive «✚ поднялся» + 4 искры у строки
+  + подсветка .flash-up/.flash-down/.flash-gold (background-анимация 0.8s).
+  Первая отрисовка — только базлайн. Очистка: свои узлы в made[], 1600 мс.
+- Появление босса: .stage.boss-in (фильтр brightness/saturate — transform занят
+  масштабом applySize, не трогать!). firstRender-флаг против вспышки на загрузке.
+- /boss: .crit-glow — красная рамка-вспышка #wrap 350 мс на крите (в дополнение
+  к shake). #wrap получил transition: box-shadow .18s.
