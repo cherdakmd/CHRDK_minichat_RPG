@@ -100,7 +100,7 @@ function say(app, name, text, service, roles) {
 
 	await test('GET /api/state: пустое состояние, список боссов', async function () {
 		var st = await get(app.base + '/api/state');
-		assert.equal(st.version, require('../js/game.js').version);
+		assert.equal(st.version, require('../engine/game.js').version);
 		assert.ok(Array.isArray(st.bosses) && st.bosses.length === 14, 'боссов должно быть 14 (6 новых в v1.7)');
 		assert.deepEqual(st.heroes, []);
 		assert.equal(st.status, 'online');
@@ -342,7 +342,7 @@ function say(app, name, text, service, roles) {
 	});
 
 	await test('bridge: MiniChat — нормальный чат (платформа из окна MiniChat), Unknown фильтруется', async function () {
-		var Bridge = require('../js/bridge.js');
+		var Bridge = require('../net/bridge.js');
 		var OrigWS = global.WebSocket;
 		global.WebSocket = function () { this.readyState = 1; this.send = function () {}; this.close = function () {}; };
 		try {
@@ -366,7 +366,7 @@ function say(app, name, text, service, roles) {
 	});
 
 	await test('bridge: rateLimiter — окно 60 с, лишние тексты копятся в дайджест', async function () {
-		var Bridge = require('../js/bridge.js');
+		var Bridge = require('../net/bridge.js');
 		var lim = Bridge.rateLimiter(2);
 		assert.equal(lim('Twitch', 0), true);
 		assert.equal(lim('Twitch', 1), true);

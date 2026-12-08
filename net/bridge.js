@@ -1,24 +1,27 @@
 /*
- * Chat RPG — мост к MiniChat.
+ * Chat RPG v2 — мост к MiniChat.
  *
  * Подключается к локальному API MiniChat (ws://localhost:4848/Chat),
  * принимает сообщения и донаты, отправляет ответы обратно в чат той
  * платформы, откуда пришла команда, и создаёт Live-события.
  * Формат API: https://github.com/MegaXa/MiniChatAPI
+ *
+ * Возможности:
+ *  - очередь на платформу со склейкой коротких ответов в пачку;
+ *  - лимит ответов в минуту (сверх лимита — «⚔ дайджест» вместо спама);
+ *  - запасной путь отправки через REST /api и Service из нескольких полей;
+ *  - Service='MiniChat' — полноценный чат (тест из окна MiniChat).
  */
 (function (root, factory) {
 	if (typeof module === 'object' && module.exports)
-		module.exports = factory();
+		module.exports = factory(require('../engine/platforms.js'));
 	else
-		root.ChatRPGBridge = factory();
-}(typeof self !== 'undefined' ? self : this, function () {
+		root.ChatRPGBridge = factory(root.ChatRPGPlatforms);
+}(typeof self !== 'undefined' ? self : this, function (P) {
 	'use strict';
 
-	// сервисы, в чат которых писать нельзя/бессмысленно (донатные площадки и т.п.)
-	// MiniChat — нормальный чат (стример тестирует из его окна), unknown — заглушка без платформы
-	var NO_CHAT = ['unknown', 'donationalerts', 'donatepay', 'qiwidonate', 'donatty', 'donatestream',
-		'oda', 'streamengine', 'boosty', 'streamer.bot'];
-	var DONATION_TYPES = ['donation', 'support'];
+	var NO_CHAT = P.NO_CHAT;
+	var DONATION_TYPES = P.DONATION_TYPES;
 
 	function lower(s) {
 		return String(s || '').toLowerCase();
@@ -37,6 +40,12 @@
 		}
 		// запасные пути: у части сборок MiniChat текст лежит не в MessageKit
 		return String(d.Message || d.Text || (d.Data && d.Data.Text) || '').trim();
+	}
+
+	// платформа сообщения: основное поле Service, затем запасные варианты
+	function serviceOf(d) {
+		return d.Service || d.Platform || d.Source || d.Network ||
+			(d.Meta && (d.Meta.Service || d.Meta.Platform || d.Meta.Source)) || 'Unknown';
 	}
 
 	// ищем сумму доната в известных местах (структура зависит от площадки)
@@ -141,8 +150,7 @@
 		if (!msg || !msg.Data) return;
 		var type = lower(msg.Type), d = msg.Data;
 		if (type === 'message') {
-			var service = d.Service || d.Platform || d.Source || d.Network ||
-				(d.Meta && (d.Meta.Service || d.Meta.Platform || d.Meta.Source)) || 'Unknown';
+			var service = serviceOf(d);
 			if (NO_CHAT.indexOf(lower(service)) < 0) this.services[service] = Date.now();
 			var text = messageText(d);
 			if (this.opts.onDiag) this.opts.onDiag({
@@ -260,5 +268,5 @@
 		if (this.ws) this.ws.close();
 	};
 
-	return { MinichatBridge: MinichatBridge, messageText: messageText, findAmount: findAmount, rateLimiter: rateLimiter };
+	return { MinichatBridge: MinichatBridge, messageText: messageText, serviceOf: serviceOf, findAmount: findAmount, rateLimiter: rateLimiter };
 }));
