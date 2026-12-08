@@ -443,6 +443,32 @@ function say(app, name, text, service, roles) {
 		}
 	});
 
+	await test('пульт в jsdom: вкладки переключаются, модуль не падает, #ver2 есть', async function () {
+		let JSDOM = null;
+		try { JSDOM = require('jsdom').JSDOM; } catch (e) { /* нет jsdom — пропускаем (CI ставит npm install) */ }
+		if (!JSDOM) {
+			console.log('  (jsdom не установлен — тест пульта пропущен)');
+			return;
+		}
+		var html = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.html'), 'utf8');
+		var js = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.js'), 'utf8');
+		var dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost:8090/panel' });
+		var w = dom.window;
+		w.EventSource = function () { this.close = function () {}; };
+		w.fetch = function () { return new Promise(function () {}); }; // никогда не резолвится — как реальный вызов
+		var evalErr = null;
+		try { w.eval(js); } catch (e) { evalErr = e; }
+		assert.ok(!evalErr, 'panel.js исполняется без исключений: ' + (evalErr && evalErr.message));
+		// все вкладки переключают секции
+		['platforms', 'settings', 'players', 'test', 'help', 'game'].forEach(function (tab) {
+			w.document.querySelector('.tab[data-tab="' + tab + '"]').click();
+			var active = w.document.querySelector('.tab-section.s-active');
+			assert.ok(active && active.getAttribute('data-section') === tab, 'вкладка «' + tab + '» переключает секцию');
+		});
+		assert.ok(w.document.getElementById('ver2'), 'версия видна в шапке пульта');
+		assert.ok(w.document.getElementById('js-error') && w.document.getElementById('js-error').hidden, 'экран ошибок скрыт, когда ошибок нет');
+	});
+
 	await test('пульт: все ID из panel.js существуют в panel.html (защита от «мёртвых» кнопок)', async function () {
 		var js = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.js'), 'utf8');
 		var html = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.html'), 'utf8');

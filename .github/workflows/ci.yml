@@ -17,8 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Тесты движка (23 сценария + фаззинг)
+      - name: Зависимости (jsdom для теста пульта)
+        run: npm install --no-audit --no-fund
+
+      - name: Тесты движка (сценарии + фаззинг)
         run: node tests/test_chatrpg.js
 
-      - name: Тесты сервера (API, платформы, сохранения)
+      - name: Тесты сервера (API, платформы, пульт в jsdom, сохранения)
         run: node tests/test_server.js

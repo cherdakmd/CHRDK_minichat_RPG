@@ -16,6 +16,7 @@
       <span id="status" class="status"><i class="dot d-off"></i><span id="status-text">connecting</span></span>
       <a id="overlay-link" class="btn btn-ghost btn-sm" href="/overlay" target="_blank" title="Открыть оверлей для OBS">🖥 Оверлей</a>
       <button id="pause-btn" class="btn btn-sm" title="Пауза игры">⏸ Пауза</button>
+      <span id="ver2" class="ver-chip"></span>
     </div>
   </header>
 
@@ -342,6 +343,16 @@
 
 </div>
 <div id="toast" class="toast" hidden></div>
+<div id="js-error" class="js-error" hidden></div>
+<script>
+/* ошибки скрипта — сразу видно на панели, а не молча в консоли */
+window.onerror = function (msg, src, line) {
+	var el = document.getElementById('js-error');
+	if (!el) return;
+	el.hidden = false;
+	el.textContent = '⚠ Ошибка скрипта пульта: ' + msg + ' (' + (src || '?').split('/').pop() + ':' + line + ') — обнови страницу (Ctrl+F5). Если повторяется — скачай свежий релиз.';
+};
+</script>
 <script src="/panel.js"></script>
 </body>
 </html>

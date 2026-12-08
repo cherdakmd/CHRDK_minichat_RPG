@@ -215,3 +215,11 @@ code { background: rgba(232,194,106,.12); border-radius: 4px; padding: 1px 5px; 
 .feed-item .d-warn { color: #FFD75A; }
 .feed-item .d-bad { color: #FF7A80; font-weight: 700; }
 .feed-item .d-dim { color: var(--muted); }
+
+/* экран ошибки скрипта — видно сразу, а не в консоли */
+.js-error {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 999;
+  background: #7A1E24; color: #FFD9DB; font: 700 0.82rem/1.4 var(--font);
+  padding: 10px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.5);
+}
+.ver-chip { font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
