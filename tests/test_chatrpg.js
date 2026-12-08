@@ -742,4 +742,34 @@ test('💎 трофей MVP за редкого босса', function () {
 	assert.ok(h.game.view().victory && h.game.view().victory.mvp, 'MVP в карточке победы');
 });
 
+test('🏆 сезоны: очки за рейды и дуэли, view', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	for (var i = 0; i < 3; i++) h.say('Hero' + i, '!герой');
+	h.game.spawnBoss('dragon');
+	h.game.state.boss.hp = 1;
+	h.say('Hero0', '!удар'); // победа → очки (dmg/100 + MVP 10, редкий ×2)
+	var v = h.game.view().season;
+	assert.ok(v && v.week === 1, 'сезон №1 в view');
+	assert.ok(v.top.length >= 1, 'топ сезона не пуст');
+	assert.ok(v.top[0].pts > 0, 'очки начислены');
+	assert.ok(v.left > 0, 'таймер недели идёт');
+});
+
+test('🏆 сезон: сброс недели с наградами', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	h.say('Max', '!герой');
+	h.game.spawnBoss('goblin');
+	h.game.state.boss.hp = 1;
+	h.say('Max', '!удар');
+	var goldBefore = h.game.state.heroes['Twitch:max'].gold;
+	h.game.state.season.endAt = h.clock.t - 1000; // неделя кончилась
+	h.game.tick();
+	var max = h.game.state.heroes['Twitch:max'];
+	var texts = h.sent.map(function (s) { return s.text; }).join('\n');
+	assert.ok(/Сезон 1 завершён/.test(texts), 'объявление завершения сезона');
+	assert.ok(max.gold > goldBefore, 'награда 500 золота начислена');
+	assert.strictEqual(h.game.view().season.week, 2, 'новая неделя №2');
+	assert.strictEqual(Object.keys(h.game.state.season.pts).length, 0, 'очки обнулены');
+});
+
 console.log('\nВсе тесты пройдены');

@@ -757,3 +757,17 @@
   topHtml/updateTop: 🏅N + титул после имени, 💎N у золота.
 - Команда !ачивки (!ач): список ачивок + трофеи. Алиас achs.
 - Тесты 43 движка (+3) + 27 сервера.
+
+### 14.2 🏆 Сезоны — недельный лидерборд (v1.8.0-rc2)
+- S.season = { week, endAt, pts{heroKey→очки} }; endAt = ближайший понедельник
+  00:00-local (seasonEndMs: ((8−dow)%7)||7 дней). Сериализуется (serialize/load).
+- seasonPts(key, pts): рейд-победа — dmg/100 (мин 1), редкий ×2, MVP +10;
+  дуэль-победа — +8.
+- seasonTick(t) в начале tick(): endAt<=t → топ-3 → broadcast подиума,
+  addGold 500/300/150 (idёт через achCheck), eventEmit('season'), log,
+  week++, endAt+=seasonEndMs(), pts=dict(). Пустой сезон — просто сброс.
+- view.season: {week, left (сек), top[5]: {key,name,clsId,level,gold,pts}}.
+- Оверлей: карточка #season (номер недели + ⏳ таймер + топ-5), VIS.season,
+  скрытие через overlayHide; демо-сцена показывает карточку.
+- Пульт: OVERLAY_MODULES + ['season', 'Сезон'].
+- Тесты 45 движка (+2) + 27 сервера.
