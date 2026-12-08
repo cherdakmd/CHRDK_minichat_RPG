@@ -221,3 +221,9 @@ body[data-font="system"]  { --font-title: system-ui, -apple-system, 'Segoe UI', 
   background: rgba(12, 9, 18, 0.9); color: var(--gold);
   font: 700 0.84rem var(--font); padding: 9px 18px;
 }
+
+/* все блоки скрыты — заметка вместо пустого экрана */
+.empty-note {
+  margin-top: 40vh; text-align: center; padding: 0 14px;
+  color: var(--muted); font: italic 0.85rem/1.5 var(--font); opacity: .8;
+}
