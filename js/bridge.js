@@ -171,7 +171,8 @@
 		}
 		// запасной путь — REST API MiniChat
 		try {
-			fetch(this.api, { method: 'POST', mode: 'no-cors', body: json });
+			// reject промиса (нет сети) не должен ронять процесс — глушим молча
+			fetch(this.api, { method: 'POST', mode: 'no-cors', body: json }).catch(function () {});
 		} catch (e) { /* нет сети — ничего не поделать */ }
 	};
 

@@ -127,7 +127,7 @@ applyOV();
 var last = '';
 
 /* пиксель-спрайты (server/public/sprites/*.svg): классы и боссы */
-var SPRITES = { warrior: 1, mage: 1, ranger: 1, cleric: 1, goblin: 1, troll: 1, spider: 1, lich: 1, kraken: 1, giant: 1, demon: 1, dragon: 1 };
+var SPRITES = { warrior: 1, mage: 1, ranger: 1, cleric: 1, goblin: 1, troll: 1, spider: 1, lich: 1, kraken: 1, giant: 1, demon: 1, dragon: 1, alchemist: 1, pirate: 1, deathknight: 1, elemental: 1, minotaur: 1, witch: 1 };
 function sprImg(kind, emoji, cls) {
 	if (!kind || !SPRITES[kind]) return esc(emoji || '');
 	return '<img class="spr ' + (cls || '') + '" src="/sprites/' + kind + '.svg" data-fb="1" alt="' + esc(emoji || '') + '" title="' + esc(emoji || '') + '">';
@@ -142,7 +142,7 @@ function bossHtml(b) {
 	var top = (b.top || []).map(function (t, i) {
 		return '<span' + (i === 0 ? ' class="mvp"' : '') + '>' + (i === 0 ? '👑 ' : '') + (i + 1) + '. <b>' + esc(t.name) + '</b> — ' + t.dmg + '</span>';
 	}).join('');
-	return '<div class="boss-head"><span class="boss-icon">' + sprImg(b.id, b.icon, 'spr-boss') + '</span>' +
+	return '<div class="boss-head"><span class="boss-icon">' + sprImg(b.spr || b.id, b.icon, 'spr-boss') + '</span>' +
 		'<div class="boss-name"><b>' + esc(b.name) + '</b><span class="boss-timer">⏳ ' + fmtSec(b.left) + '</span></div></div>' +
 		bar +
 		'<div class="boss-foot"><span class="muted">❤ ' + b.hp + ' / ' + b.maxHp + '</span>' +
@@ -238,6 +238,7 @@ function render(v) {
 		$('boss').innerHTML = bossHtml(v.boss);
 		spawnDamagePops(v.boss);
 		$('boss').classList.toggle('rage', v.boss.pct <= 0.25); // 😡 пульс на последней четверти
+		$('boss').style.setProperty('--aura', v.boss.aura || '#B967FF'); // цвет ауры босса
 	}
 	updateCombo(v.boss);
 	var q = (v.boss && v.boss.quote) || null; // 🗯 реплика босса живёт 5 с

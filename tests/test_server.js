@@ -101,7 +101,7 @@ function say(app, name, text, service, roles) {
 	await test('GET /api/state: пустое состояние, список боссов', async function () {
 		var st = await get(app.base + '/api/state');
 		assert.equal(st.version, require('../js/game.js').version);
-		assert.ok(Array.isArray(st.bosses) && st.bosses.length === 8, 'боссов должно быть 8');
+		assert.ok(Array.isArray(st.bosses) && st.bosses.length === 14, 'боссов должно быть 14 (6 новых в v1.7)');
 		assert.deepEqual(st.heroes, []);
 		assert.equal(st.status, 'online');
 		assert.ok(st.settings.game, 'настройки игры в снимке');
@@ -402,6 +402,31 @@ function say(app, name, text, service, roles) {
 		}
 	});
 
+	await test('конструктор боссов: команда bosses, сохранение и выпадашка', async function () {
+		var app6 = await startApp(tmpDir());
+		try {
+			var list = [
+				{ id: 'custom-a', name: 'Куратор очереди', icon: '🎫', hp: 700, atk: 25, taunt: 'ТАЛОНЫ!', aura: '#4AC4B8', spr: 'goblin', intro: 'просит талончик', rage: 'В КОНЕЦ ОЧЕРЕДИ!', death: 'Кабинет… закрыт…' },
+				{ id: 'custom-b', name: 'Босс выходных', icon: '🎪', hp: 400, atk: 10, weekendOnly: true },
+			];
+			var r = await post(app6.base + '/api/cmd', { type: 'bosses', list: list });
+			assert.equal(r.ok, true, 'команда bosses принята');
+			var st = await get(app6.base + '/api/state');
+			assert.equal(st.settings.server.customBosses.length, 2, 'список в settings');
+			var ids = st.bosses.map(function (b) { return b.id; });
+			assert.ok(ids.indexOf('custom-a') >= 0 && ids.indexOf('custom-b') >= 0, 'кастомные в списке боссов пульта');
+			assert.ok(st.bosses.filter(function (b) { return b.custom; }).length === 2, 'помечены custom');
+			// призыв кастомного
+			await post(app6.base + '/api/cmd', { type: 'raid', bossId: 'custom-a' });
+			st = await get(app6.base + '/api/state');
+			assert.equal(st.view.boss.id, 'custom-a', 'кастомный босс заспавнился');
+			assert.equal(st.view.boss.aura, '#4AC4B8', 'аура в view');
+			assert.equal(st.view.boss.spr, 'goblin', 'спрайт в view');
+		} finally {
+			await new Promise(function (r2) { app6.close(); setTimeout(r2, 50); });
+		}
+	});
+
 	await test('пульт: все ID из panel.js существуют в panel.html (защита от «мёртвых» кнопок)', async function () {
 		var js = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.js'), 'utf8');
 		var html = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.html'), 'utf8');
@@ -435,6 +460,8 @@ function say(app, name, text, service, roles) {
 			var sprB = await fetch(app5.base + '/sprites/goblinb.svg');
 			assert.equal(sprB.status, 200, 'кадр B спрайта (анимация) отдаётся');
 			assert.ok(fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'sprites', 'goblinb.svg'), 'utf8').indexOf('<svg') === 0, 'кадр B валиден');
+			var sprNew = await fetch(app5.base + '/sprites/minotaur.svg');
+			assert.equal(sprNew.status, 200, 'спрайт нового босса (v1.7) отдаётся');
 		} finally {
 			await new Promise(function (res) { app5.close(); setTimeout(res, 50); });
 		}

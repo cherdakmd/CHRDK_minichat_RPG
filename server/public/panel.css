@@ -192,3 +192,11 @@ code { background: rgba(232,194,106,.12); border-radius: 4px; padding: 1px 5px; 
 
 /* предпросмотр оверлея в пульте */
 .pv-frame { border: 1px solid rgba(255,255,255,.14); border-radius: 10px; overflow: hidden; background: #0b0812; }
+
+/* конструктор боссов */
+.cb-item { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
+.cb-item .cb-ico { font-size: 1.3rem; width: 32px; text-align: center; }
+.cb-item .btn { padding: 4px 9px; font-size: 0.9rem; }
+.cb-preview-row { align-items: center; margin-top: 10px; }
+.cb-preview { display: inline-flex; align-items: center; min-height: 48px; }
+.cb-weekend { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 0.9rem; }

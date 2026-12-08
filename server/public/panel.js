@@ -482,6 +482,93 @@ function render(st, force) {
 	renderSettings(st, force);
 	renderDemo(st, force);
 	renderHelp(st, force);
+	renderCbSprites(st);
+	renderCustomBosses(st);
+}
+
+/* ------------------------------------------------------------ конструктор боссов */
+var cbEditId = null, cbSpriteKey = '';
+var CB_FALLBACK_ICON = '👹';
+function cbList() { return (S && S.settings && S.settings.server && S.settings.server.customBosses) || []; }
+function renderCbSprites(st) {
+	var key = JSON.stringify((st.bosses || []).map(function (b) { return b.id; }));
+	if (key === cbSpriteKey) return;
+	cbSpriteKey = key;
+	var el = $('cb-sprite');
+	if (!el) return;
+	el.innerHTML = '<option value="">— без спрайта (эмодзи) —</option>' +
+		(st.bosses || []).map(function (b) { return '<option value="' + esc(b.id) + '">спрайт: ' + b.icon + ' ' + esc(b.name) + '</option>'; }).join('');
+}
+function cbForm() {
+	return {
+		name: $('cb-name').value.trim(),
+		icon: $('cb-icon').value.trim() || CB_FALLBACK_ICON,
+		hp: Number($('cb-hp').value) || 500,
+		atk: Number($('cb-atk').value) || 20,
+		intro: $('cb-intro').value.trim(),
+		taunt: $('cb-taunt').value.trim(),
+		rage: $('cb-rage').value.trim(),
+		death: $('cb-death').value.trim(),
+		spr: $('cb-sprite').value || '',
+		aura: $('cb-aura').value || '#B967FF',
+		weekendOnly: $('cb-weekend').checked,
+	};
+}
+function cbFillForm(c) {
+	cbEditId = c ? c.id : null;
+	$('cb-name').value = c ? c.name : '';
+	$('cb-icon').value = c ? c.icon : '';
+	$('cb-hp').value = c ? c.hp : '';
+	$('cb-atk').value = c ? c.atk : '';
+	$('cb-intro').value = c && c.intro ? c.intro : '';
+	$('cb-taunt').value = c && c.taunt ? c.taunt : '';
+	$('cb-rage').value = c && c.rage ? c.rage : '';
+	$('cb-death').value = c && c.death ? c.death : '';
+	$('cb-sprite').value = (c && c.spr) || '';
+	$('cb-aura').value = (c && c.aura) || '#B967FF';
+	$('cb-weekend').checked = !!(c && c.weekendOnly);
+	cbPreview();
+	$('cb-save').textContent = c ? '💾 Изменить босса' : '💾 Сохранить босса';
+}
+function cbPreview() {
+	var f = cbForm();
+	var spr = $('cb-sprite').value;
+	$('cb-preview').innerHTML = (spr ? '<img class="spr" style="width:48px;height:48px;image-rendering:pixelated" src="/sprites/' + esc(spr) + '.svg" alt="">' : '<span style="font-size:38px">' + esc(f.icon) + '</span>') +
+		'<b style="margin-left:10px;color:' + esc(f.aura) + '">' + esc(f.name || 'Безымянный') + '</b>';
+}
+function renderCustomBosses(st) {
+	var list = cbList();
+	var el = $('cb-list');
+	if (!el) return;
+	el.innerHTML = list.length ? list.map(function (c) {
+		return '<div class="cb-item"><span class="cb-ico">' + esc(c.icon) + '</span><b>' + esc(c.name) + '</b>' +
+			'<span class="muted-sm">· ❤ ' + c.hp + ' · ⚔ ' + c.atk + (c.weekendOnly ? ' · выходной' : '') + '</span><span style="flex:1"></span>' +
+			'<button class="btn btn-ghost" data-cb-act="summon" data-cb-id="' + esc(c.id) + '">🔥</button>' +
+			'<button class="btn btn-ghost" data-cb-act="edit" data-cb-id="' + esc(c.id) + '">✏</button>' +
+			'<button class="btn btn-ghost" data-cb-act="del" data-cb-id="' + esc(c.id) + '">🗑</button></div>';
+	}).join('') : '<div class="muted-sm">Своих боссов пока нет — соберите первого ниже.</div>';
+}
+function cbSave() {
+	var f = cbForm();
+	if (!f.name) { toast('Дай боссу имя'); return; }
+	var list = cbList().filter(function (c) { return c.id !== cbEditId; });
+	var item = f;
+	item.id = cbEditId || ('custom-' + Date.now().toString(36));
+	list.push(item);
+	if (list.length > 30) { toast('Не больше 30 своих боссов'); return; }
+	cmd({ type: 'bosses', list: list }).then(function () {
+		toast(cbEditId ? 'Босс «' + f.name + '» обновлён' : 'Босс «' + f.name + '» в пуле спавна');
+		cbFillForm(null);
+	});
+}
+function cbAct(act, id) {
+	var list = cbList();
+	if (act === 'summon') { cmd({ type: 'raid', bossId: id }).then(function () { toast('Призываю…'); }); return; }
+	if (act === 'edit') { cbFillForm(list.filter(function (c) { return c.id === id; })[0]); return; }
+	if (act === 'del') {
+		var rest = list.filter(function (c) { return c.id !== id; });
+		cmd({ type: 'bosses', list: rest }).then(function () { toast('Босс удалён'); if (cbEditId === id) cbFillForm(null); });
+	}
 }
 
 /* ------------------------------------------------------------ события */
@@ -542,6 +629,20 @@ $('ov-sound').addEventListener('change', updateOverlayUrl);
 $('overlay-modules').addEventListener('change', updateOverlayUrl);
 $('overlay-copy').addEventListener('click', function () { copyOverlayUrl('overlay'); });
 $('boss-copy').addEventListener('click', function () { copyOverlayUrl('boss'); });
+
+/* конструктор боссов: кнопки и живой превью */
+$('cb-save').addEventListener('click', cbSave);
+$('cb-clear').addEventListener('click', function () { cbFillForm(null); });
+['cb-name', 'cb-icon', 'cb-hp', 'cb-atk', 'cb-intro', 'cb-taunt', 'cb-rage', 'cb-death', 'cb-sprite', 'cb-aura', 'cb-weekend'].forEach(function (id) {
+	var el = document.getElementById(id);
+	if (!el) return;
+	el.addEventListener('input', cbPreview);
+	el.addEventListener('change', cbPreview);
+});
+document.addEventListener('click', function (e) {
+	var b = e.target.closest && e.target.closest('[data-cb-act]');
+	if (b) cbAct(b.dataset.cbAct, b.dataset.cbId);
+});
 
 /* предпросмотр и тест-сцена */
 var pvKind = null;
