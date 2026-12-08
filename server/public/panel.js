@@ -260,7 +260,7 @@ function renderSettings(st, force) {
 		return '<div class="field"><label>' + esc(f[1]) + '</label>' +
 			'<input class="input" data-set="server:' + esc(f[0]) + '" value="' + esc(sv[f[0]]) + '"></div>';
 	}).join('');
-	$('overlay-settings').innerHTML = OVERLAY_FIELDS.map(function (f) {
+	var fieldHtml = function (f) {
 		if (f[2] === 'select') {
 			return '<div class="field"><label>' + esc(f[1]) + '</label>' +
 				'<select class="input" data-set="server:' + esc(f[0]) + '">' +
@@ -269,7 +269,9 @@ function renderSettings(st, force) {
 		}
 		return '<div class="field"><label>' + esc(f[1]) + '</label>' +
 			'<input class="input" type="number" step="any" data-set="server:' + esc(f[0]) + '" value="' + esc(sv[f[0]]) + '"></div>';
-	}).join('');
+	};
+	$('ov-look').innerHTML = OV_LOOK_FIELDS.map(fieldHtml).join('');
+	$('ov-size').innerHTML = OV_SIZE_FIELDS.map(fieldHtml).join('');
 	$('set-voteWithoutPrefix').checked = !!g.voteWithoutPrefix;
 	$('set-sendVia').checked = sv.sendVia === 'rest';
 	$('ov-fit').checked = sv.overlayFit !== false;
@@ -285,7 +287,7 @@ function renderSettings(st, force) {
 }
 
 /* ------------------------------------------------------------ оверлей для OBS */
-var OVERLAY_FIELDS = [
+var OV_LOOK_FIELDS = [
 	['overlayTheme', 'Тема оверлея', 'select', [
 		['classic', 'Классика'], ['pixel', 'Пиксель'], ['neon', 'Неон'],
 		['parchment', 'Пергамент'], ['terminal', 'Терминал'], ['winter', 'Зима ❄'],
@@ -295,12 +297,16 @@ var OVERLAY_FIELDS = [
 		['arial', 'Arial — компактный'], ['verdana', 'Verdana — крупный, для телефона'],
 		['system', 'Системный'],
 	]],
+];
+var OV_SIZE_FIELDS = [
 	['overlaySize', 'Размер текста, % (100 = как есть, 120 — крупнее)'],
 	['overlayToastSize', 'Размер всплывашек, %'],
 	['overlayToastTime', 'Всплывашка висит, секунд'],
-	['overlayScale', 'Масштаб (?scale=), если без автоподгонки'],
 	['overlayWidth', 'Ширина макета (?w=), если без автоподгонки'],
+	['overlayScale', 'Масштаб (?scale=), если без автоподгонки'],
 ];
+var OV_NUM = ['overlaySize', 'overlayToastSize', 'overlayToastTime', 'overlayWidth', 'overlayScale'];
+
 var OVERLAY_MODULES = [
 	['boss', 'Босс'], ['vote', 'Голосование'], ['ritual', 'Ритуал'],
 	['buffs', 'Баффы'], ['top', 'Топ героев'], ['feed', 'Летопись'],
@@ -365,32 +371,46 @@ function fallbackCopy(text) {
 	document.body.removeChild(ta);
 }
 
-function saveSettings() {
+var SAVE_GROUPS = {
+	game: null, // собирается отдельно (data-set="game:…")
+	server: ['mcHost', 'mcPort', 'botName', 'sendInterval', 'maxLen', 'rateLimitPerMin'],
+	'ov-look': ['overlayTheme', 'overlayFont'],
+	'ov-size': ['overlaySize', 'overlayToastSize', 'overlayToastTime', 'overlayWidth', 'overlayScale'],
+	'ov-modules': null,
+	'ov-switch': null,
+};
+
+function saveGroup(what) {
 	var body = { type: 'settings', game: {}, server: {} };
-	document.querySelectorAll('[data-set]').forEach(function (el) {
-		var parts = el.dataset.set.split(':');
-		var v = el.value;
-		if (parts[0] === 'game') {
-			if (el.type === 'checkbox') { body.game[parts[1]] = el.checked; return; }
-			var num = Number(v);
-			body.game[parts[1]] = (v !== '' && !isNaN(num)) ? num : v;
-			if (parts[1] === 'tag' && v === '') body.game.tag = '';
-		} else {
-			var num = Number(v);
-			var isNum = ['mcPort', 'sendInterval', 'maxLen', 'rateLimitPerMin', 'overlayScale', 'overlayWidth',
-				'overlaySize', 'overlayToastSize', 'overlayToastTime'].indexOf(parts[1]) >= 0;
-			body.server[parts[1]] = (isNum && v !== '' && !isNaN(num)) ? num : v;
-		}
+	var done = function () { toast('Настройки сохранены — сцена в OBS обновится сама'); };
+	if (what === 'game') {
+		document.querySelectorAll('[data-set^="game:"]').forEach(function (el) {
+			var key = el.dataset.set.split(':')[1];
+			if (el.type === 'checkbox') { body.game[key] = el.checked; return; }
+			var num = Number(el.value);
+			body.game[key] = (el.value !== '' && !isNaN(num)) ? num : el.value;
+			if (key === 'tag' && el.value === '') body.game.tag = '';
+		});
+		body.game.voteWithoutPrefix = $('set-voteWithoutPrefix').checked;
+		return cmd(body).then(done);
+	}
+	if (what === 'ov-modules') {
+		body.server.overlayHide = overlayHideList();
+		return cmd(body).then(done);
+	}
+	if (what === 'ov-switch') {
+		body.server.overlayFit = $('ov-fit').checked;
+		body.server.overlaySound = $('ov-sound').checked;
+		return cmd(body).then(done);
+	}
+	(SAVE_GROUPS[what] || []).forEach(function (key) {
+		var el = document.querySelector('[data-set="server:' + key + '"]');
+		if (!el) return;
+		var num = Number(el.value);
+		body.server[key] = (OV_NUM.indexOf(key) >= 0 && el.value !== '' && !isNaN(num)) ? num : el.value;
 	});
-	body.game.voteWithoutPrefix = $('set-voteWithoutPrefix').checked;
-	body.server.sendVia = $('set-sendVia').checked ? 'rest' : 'ws';
-	body.server.overlayFit = $('ov-fit').checked;
-	body.server.overlaySound = $('ov-sound').checked;
-	body.server.overlayHide = overlayHideList();
-	return cmd(body).then(function () {
-		settingsShown = false;
-		toast('Настройки сохранены');
-	});
+	if (what === 'server') body.server.sendVia = $('set-sendVia').checked ? 'rest' : 'ws';
+	return cmd(body).then(done);
 }
 
 /* ------------------------------------------------------------ тест с ботами */
@@ -491,7 +511,9 @@ document.addEventListener('keydown', function (e) {
 	if (e.key === 'Enter' && e.target.dataset && e.target.dataset.edit) e.target.blur();
 });
 
-$('settings-save').addEventListener('click', saveSettings);
+document.addEventListener('click', function (e) {
+	if (e.target.dataset && e.target.dataset.save) saveGroup(e.target.dataset.save);
+});
 $('ov-fit').addEventListener('change', updateOverlayUrl);
 $('ov-sound').addEventListener('change', updateOverlayUrl);
 $('overlay-settings').addEventListener('input', updateOverlayUrl);
