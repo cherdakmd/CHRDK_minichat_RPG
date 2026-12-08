@@ -1,9 +1,9 @@
 /*
- * Chat RPG — сервер (вариант «Б» из NOTES.md §6.3).
+ * Chat RPG v2 — сервер-компоновщик.
  *
  * Маленькая Node-программа, которая:
- *  - сама держит связь с MiniChat (мост js/bridge.js переиспользуется как есть);
- *  - крутит игровой движок js/game.js (без браузера);
+ *  - держит связь с MiniChat через мост (net/bridge.js);
+ *  - крутит игровой движок (engine/game.js — модульная сборка v2);
  *  - хранит героев в saves/heroes.json с ежедневными копиями (server/store.js);
  *  - отдаёт пульт (/panel) и оверлей (/overlay) по http://localhost:PORT.
  *
@@ -18,8 +18,10 @@ var fs = require('fs');
 var path = require('path');
 
 var ROOT = path.join(__dirname, '..');
-var ChatRPG = require(path.join(ROOT, 'js', 'game.js'));
-var Bridge = require(path.join(ROOT, 'js', 'bridge.js'));
+var ChatRPG = require(path.join(ROOT, 'engine', 'game.js'));
+var Bridge = require(path.join(ROOT, 'net', 'bridge.js'));
+var Platforms = require(path.join(ROOT, 'engine', 'platforms.js'));
+var U = require(path.join(ROOT, 'engine', 'util.js'));
 var createStore = require('./store.js');
 var DemoBridge = require('./demo.js');
 
@@ -46,22 +48,10 @@ var SERVER_DEFAULTS = {
 	overlayToastTime: 5,   // секунд до исчезновения всплывашки (?toast=8)
 	overlayHide: '',       // скрытые блоки через запятую: boss,vote,ritual,buffs,top,feed,idle,count (?hide=)
 	overlayParticles: '',  // частицы атмосферы: '' | snow | embers | stars
-	customBosses: [],      // боссы из конструктора пульта (v1.7)
+	customBosses: [],      // боссы из конструктора пульта
 };
 
-// сервисы, в чат которых писать нельзя (дублирует список моста — для пульта)
-// MiniChat — нормальный чат (стример тестирует из его окна)
-var NO_CHAT = ['unknown', 'donationalerts', 'donatepay', 'qiwidonate', 'donatty',
-	'donatestream', 'oda', 'streamengine', 'boosty', 'streamer.bot'];
-
-function merge(a, b) {
-	var o = {}, k;
-	for (k in a) o[k] = a[k];
-	if (b) for (k in b) o[k] = b[k];
-	return o;
-}
-
-function lower(s) { return String(s || '').toLowerCase(); }
+var NO_CHAT = Platforms.NO_CHAT; // единый список с мостом — дублирования больше нет
 
 /* ================================================================== сервер */
 function createServer(opts) {
@@ -71,15 +61,15 @@ function createServer(opts) {
 	var store = createStore(cfgDir);
 
 	var saved = store.readConfig() || {};
-	var settings = merge(SERVER_DEFAULTS, saved.server || {});
+	var settings = U.mergeHard(SERVER_DEFAULTS, saved.server || {});
 	if (process.env.PORT) settings.httpPort = Number(process.env.PORT) || settings.httpPort;
 	if (opts.port) settings.httpPort = opts.port;
 	if (opts.host) settings.httpHost = opts.host;
 
 	var sseClients = [];
-	var sentLog = []; // что бот написал в чаты (последние 25) — для пульта
+	var sentLog = [];     // что бот написал в чаты (последние 25) — для пульта
 	var incomingLog = []; // что писали зрители (последние 30) — для пульта
-	var eventLog = [];  // события для всплывашек оверлея (последние 20)
+	var eventLog = [];    // события для всплывашек оверлея (последние 20)
 	var demoMode = !!opts.demo; // режим теста с ботами (переключается с пульта, не сохраняется)
 
 	/* 📢 диагностика связи: сколько сообщений пришло и что с ними стало */
@@ -120,18 +110,18 @@ function createServer(opts) {
 
 	/* ---------------- платформы */
 	function platformReplies(service) {
-		var p = settings.platforms[lower(service)];
+		var p = settings.platforms[U.lower(service)];
 		return p ? p.replies !== false : true;
 	}
 	function serviceAllowed(service) {
-		if (!service || NO_CHAT.indexOf(lower(service)) >= 0) return false;
+		if (!service || NO_CHAT.indexOf(U.lower(service)) >= 0) return false;
 		return platformReplies(service);
 	}
 	function serviceInfo() {
 		var seen = {};
 		for (var s in bridge.services) seen[s] = bridge.services[s];
 		for (var p in settings.platforms) {
-			var canon = Object.keys(seen).filter(function (x) { return lower(x) === p; })[0];
+			var canon = Object.keys(seen).filter(function (x) { return U.lower(x) === p; })[0];
 			seen[canon || p] = seen[canon || p] || 0;
 		}
 		var out = {};
@@ -140,7 +130,7 @@ function createServer(opts) {
 				lastMsg: seen[name] || 0,
 				recent: Date.now() - (seen[name] || 0) < 30 * 60000,
 				replies: platformReplies(name),
-				writable: NO_CHAT.indexOf(lower(name)) < 0,
+				writable: NO_CHAT.indexOf(U.lower(name)) < 0,
 			};
 		}
 		return out;
@@ -196,7 +186,7 @@ function createServer(opts) {
 	function handleIncoming(m) {
 		diag.msg++;
 		// эхо собственных ответов и «пустые» имена пропускаем
-		if (settings.botName && lower(m.name) === lower(settings.botName)) {
+		if (settings.botName && U.lower(m.name) === U.lower(settings.botName)) {
 			diag.echo++;
 			diagPush('echo', m);
 			return 'echo';
@@ -297,7 +287,7 @@ function createServer(opts) {
 				bridge.broadcast(String(body.text).slice(0, 400));
 				return { ok: true };
 			case 'platform':
-				settings.platforms[lower(body.service)] = { replies: !!body.replies };
+				settings.platforms[U.lower(body.service)] = { replies: !!body.replies };
 				persistConfig();
 				return { ok: true };
 			case 'diagTest': { // 🧪 самопроверка входа: сообщение движку как будто от зрителя
@@ -315,10 +305,10 @@ function createServer(opts) {
 				if (body.game) for (var k in body.game) {
 					if (k in ChatRPG.DEFAULTS) game.config[k] = body.game[k];
 				}
-			var mcChanged = ['mcHost', 'mcPort', 'sendVia', 'sendInterval', 'maxLen', 'rateLimitPerMin'].some(function (f) {
-				return body.server && body.server[f] !== undefined && String(body.server[f]) !== String(settings[f]);
-			});
-			if (body.server) for (var k2 in SERVER_DEFAULTS) {
+				var mcChanged = ['mcHost', 'mcPort', 'sendVia', 'sendInterval', 'maxLen', 'rateLimitPerMin'].some(function (f) {
+					return body.server && body.server[f] !== undefined && String(body.server[f]) !== String(settings[f]);
+				});
+				if (body.server) for (var k2 in SERVER_DEFAULTS) {
 					if (body.server[k2] !== undefined) settings[k2] = body.server[k2];
 				}
 				persistConfig();
@@ -327,7 +317,7 @@ function createServer(opts) {
 			}
 			case 'import': {
 				var data = typeof body.data === 'string' ? body.data : JSON.stringify(body.data);
-				if (!game.load(data)) return { ok: false, error: 'файл не подходит (v=1 требуется)' };
+				if (!game.load(data)) return { ok: false, error: 'файл не подходит (требуется формат v=2)' };
 				store.writeSave(game.serialize());
 				return { ok: true };
 			}
@@ -349,7 +339,7 @@ function createServer(opts) {
 	/* ---------------- http */
 	function json(res, code, obj, headers) {
 		var body = JSON.stringify(obj);
-		res.writeHead(code, merge({
+		res.writeHead(code, U.mergeHard({
 			'Content-Type': 'application/json; charset=utf-8',
 			'Cache-Control': 'no-store',
 		}, headers || {}));
@@ -415,7 +405,10 @@ function createServer(opts) {
 				if (/^\/docs\/[\w.-]+\.svg$/.test(u)) return sendFile(res, repo(u.slice(1)), true);
 				if (/^\/sprites\/[\w-]+\.svg$/.test(u)) return sendFile(res, public_(u.slice(1)), true);
 				if (u === '/style.css') return sendFile(res, repo('style.css'));
-				if (u.slice(0, 4) === '/js/' && /^\/js\/[\w.-]+\.js$/.test(u)) return sendFile(res, repo(u.slice(1)));
+				// классическое приложение грузит модули движка напрямую
+				if (/^\/engine\/[\w.-]+\.js$/.test(u)) return sendFile(res, repo(u.slice(1)), true);
+				if (/^\/net\/[\w.-]+\.js$/.test(u)) return sendFile(res, repo(u.slice(1)), true);
+				if (/^\/js\/[\w.-]+\.js$/.test(u)) return sendFile(res, repo(u.slice(1)));
 				if (u === '/api/state') return json(res, 200, stateSnapshot());
 				if (u === '/api/export') {
 					return json(res, 200, { ok: true, data: JSON.parse(game.serialize()) }, {

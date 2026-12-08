@@ -6,7 +6,7 @@
 'use strict';
 var assert = require('assert');
 var path = require('path');
-var RPG = require(path.join(__dirname, '..', 'js', 'game.js'));
+var RPG = require(path.join(__dirname, '..', 'engine', 'game.js'));
 
 var failures = 0;
 function test(name, fn) {
@@ -537,7 +537,7 @@ test('события оверлея: рейд, победа, ритуал, ур�
 	// отдельный экземпляр с out.event (в harness его нет — там опционально)
 	var clock = { t: 1700000000000 };
 	var ev2 = [];
-	var g = require('../js/game.js').createGame({
+	var g = require('../engine/game.js').createGame({
 		config: { summonTarget: 2, summonPersonalCd: 0, summonAnnounceEvery: 0, bossInterval: 0, eventInterval: 0, hitCooldown: 0 },
 		now: function () { return clock.t; },
 		random: lcg(70),

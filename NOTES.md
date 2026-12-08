@@ -837,3 +837,32 @@
   не завершался, release-workflow вис (24+ мин). Фикс: sendInterval: 1000 +
   b.stop() в finally. Правило: любой тест, создающий MinichatBridge, обязан
   вызывать stop() (или передавать sendInterval и гасить таймер).
+
+## §15 ПОЛНЫЙ РЕБИЛД v2.0.0 (2026-12-09)
+
+Решение пользователя: «полный ребилд… наичистейшая версия». Решения: стек
+ванильный, состояние чистое (fresh), публикация сразу стабильной v2.0.0.
+
+### Что сделано
+- Монолит js/game.js (1708 строк) → модульный движок engine/ (12 модулей,
+  каждый — create(env): buffs, heroes, progress, quests, combat, bosses,
+  votes, commands, state, view + util/content/platforms). Связи — через env
+  (позднее связывание), команды регистрируются в env.handlers.
+- js/bridge.js → net/bridge.js (чищен); список NO_CHAT — единственный
+  источник engine/platforms.js (в v1 дублировался в bridge+server).
+- server/server.js переписан как тонкий компоновщик (U.mergeHard для
+  настроек), маршруты те же + /engine/*, /net/* для classic-приложения.
+- Классика (index.html без сервера) работает на новых глобалах
+  ChatRPG*/net/bridge.js — проверено в jsdom (герой создаётся, v 2.0.0).
+- js/game.js удалён; js/{demo,ui}.js остались (classic).
+- Формат сохранения: v=2 (v1 игнорируется — «чистый лист»); защита от
+  __proto__-ключей в load(). Ошибка импорта: «требуется формат v=2».
+- Версия 2.0.0 во всех срезах; tests: пути engine/net; тесты 46+30 зелёные.
+- Смоук: демо :8091 — /api/state v2.0.0, diagTest ok, редкий рейд по cmd,
+  /panel /overlay /boss /classic /engine/* /net/* = 200.
+
+### Уроки ребилда
+- DEFAULTS переносить СПИСКОМ из старого файла (потерялся greetNewHero —
+  тесты поймали мгновенно).
+- Командный реестр: один объект handlers, словарь ALIAS_TABLE на уровне
+  модуля commands (экспортируется фасадом как ALIASES).
