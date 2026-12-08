@@ -519,7 +519,8 @@ var DIAG_LABELS = {
 var lastDiagKey = '';
 function renderDiag(st, force) {
 	var d = st.diag || {}, log = st.diagLog || [];
-	var key = d.msg + '|' + JSON.stringify(log);
+	var sent = st.sentLog || [];
+	var key = d.msg + '|' + JSON.stringify(log) + '|' + sent.length + (sent[0] ? sent[0].ts : '');
 	if (!force && key === lastDiagKey) return;
 	lastDiagKey = key;
 	var counters = [
@@ -534,13 +535,25 @@ function renderDiag(st, force) {
 	if (ce) ce.innerHTML = counters.map(function (c) {
 		return '<span class="diag-chip ' + c[2] + '"><b>' + c[1] + '</b> ' + c[0] + '</span>';
 	}).join('');
+	// кто писал (по журналу) и куда уходили ответы (по исходящим)
+	var inBy = {}, outBy = {};
+	log.forEach(function (e) { if (e.verdict !== 'no-text') inBy[e.service] = (inBy[e.service] || 0) + 1; });
+	sent.forEach(function (e) { outBy[e.service] = (outBy[e.service] || 0) + 1; });
+	var io = $('diag-io');
+	if (io) io.innerHTML =
+		'<div><span class="muted-sm">писали с:</span> ' +
+		(Object.keys(inBy).map(function (s) { return '<span class="diag-chip"><b>' + inBy[s] + '</b> ' + esc(s) + '</span>'; }).join('') || '<span class="muted-sm">—</span>') + '</div>' +
+		'<div><span class="muted-sm">бот писал в:</span> ' +
+		(Object.keys(outBy).map(function (s) { return '<span class="diag-chip d-ok"><b>' + outBy[s] + '</b> ' + esc(s) + '</span>'; }).join('') || '<span class="muted-sm">пока никуда — см. подсказку</span>') + '</div>';
 	var hint = $('diag-hint');
 	if (hint) {
 		if (!d.msg) hint.innerHTML = '⚠ Сообщения вообще не приходят — проверь, что MiniChat запущен и в нём включён интеграция WebSocket (порт ' + (S && S.settings && S.settings.server.mcPort || 4848) + ').';
 		else if (d.noText && !d.cmd) hint.innerHTML = '⚠ Сообщения приходят <b>без текста</b> — мост не смог разобрать MessageKit. Пришли список полей из журнала ниже в issue.';
 		else if (!d.cmd && d.paused) hint.innerHTML = '⏸ Игра на паузе — команды глотаются. Нажми «▶ Старт» сверху.';
 		else if (!d.cmd && d.notCmd) hint.innerHTML = 'Команды не распознаны — проверь написание (!герой, !удар). Список команд — во вкладке «?».';
-		else if (d.cmd) hint.innerHTML = '✓ Команды доходят и исполняются. Если ответов в чате не видно — проверь тумблеры ответов выше и «Исходящие» во вкладке «Тест».';
+		else if (d.cmd && !sent.length) hint.innerHTML = '⚠ Команды исполняются, но бот <b>не отправил ни одного сообщения</b> — проверь тумблеры ответов в карточке «Чаты» выше и параметр «Куда отправлять» (sendVia) в Настройках.';
+		else if (d.cmd) hint.innerHTML = '✓ Команды доходят, исполняются и ответы уходят в чаты: ' +
+			(Object.keys(outBy).map(function (s) { return s + ' ×' + outBy[s]; }).join(', ') || '—') + '. Если в чате их не видно — смотри вкладку «Тест» → «Исходящие».';
 		else hint.innerHTML = '';
 	}
 	var le = $('diag-log');

@@ -1703,6 +1703,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.8.0-rc4',
+		version: '1.8.0-rc5',
 	};
 }));
