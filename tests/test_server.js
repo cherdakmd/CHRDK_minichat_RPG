@@ -426,6 +426,12 @@ function say(app, name, text, service, roles) {
 			assert.ok(js.indexOf('spark') >= 0 && js.indexOf('confettiBurst') >= 0, 'эффекты в boss.js');
 			var css = await (await fetch(app5.base + '/boss.css')).text();
 			assert.ok(css.indexOf('bb-ghost') >= 0 && css.indexOf('shake') >= 0, 'ghost-полоса и тряска в CSS');
+			// пиксель-спрайты отдаются и лежат в server/public/sprites
+			var spr = await fetch(app5.base + '/sprites/dragon.svg');
+			assert.equal(spr.status, 200, 'спрайт босса отдаётся');
+			var txt = await spr.text();
+			assert.ok(txt.indexOf('<svg') === 0 && txt.indexOf('crispEdges') > 0, 'SVG спрайта валиден');
+			assert.ok(fs.existsSync(path.join(__dirname, '..', 'server', 'public', 'sprites', 'warrior.svg')), 'спрайт класса на диске');
 		} finally {
 			await new Promise(function (res) { app5.close(); setTimeout(res, 50); });
 		}

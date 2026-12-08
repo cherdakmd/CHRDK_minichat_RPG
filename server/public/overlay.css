@@ -47,9 +47,14 @@ body[data-font="system"]  { --font-title: system-ui, -apple-system, 'Segoe UI', 
 .card-title { font: 1.26rem/1.2 var(--font-title); color: var(--gold); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: baseline; }
 .muted { color: var(--muted); }
 
+/* пиксель-спрайты классов и боссов (16×16 SVG, масштабируются чётко) */
+.spr { width: 1em; height: 1em; image-rendering: pixelated; vertical-align: -0.15em; }
+.spr-hero { width: 1.35em; height: 1.35em; }
+.spr-boss { width: 2.1em; height: 2.1em; }
+
 /* босс */
 .boss-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.boss-icon { font-size: 2.42rem; }
+.boss-icon { font-size: 2.42rem; line-height: 1; }
 .boss-name { flex: 1; display: flex; flex-direction: column; }
 .boss-name b { font: 1.42rem/1.15 var(--font-title); }
 .boss-timer { font-size: 0.9rem; color: var(--muted); }

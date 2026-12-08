@@ -354,6 +354,7 @@ function createServer(opts) {
 				// классическая версия для OBS без сервера — /classic
 				if (u === '/classic' || u === '/index.html') return sendFile(res, repo('index.html'));
 				if (/^\/docs\/[\w.-]+\.svg$/.test(u)) return sendFile(res, repo(u.slice(1)), true);
+				if (/^\/sprites\/[\w-]+\.svg$/.test(u)) return sendFile(res, public_(u.slice(1)), true);
 				if (u === '/style.css') return sendFile(res, repo('style.css'));
 				if (u.slice(0, 4) === '/js/' && /^\/js\/[\w.-]+\.js$/.test(u)) return sendFile(res, repo(u.slice(1)));
 				if (u === '/api/state') return json(res, 200, stateSnapshot());
