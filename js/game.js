@@ -952,7 +952,7 @@
 			return C.bosses.concat(customBosses.filter(function (c) { return !c.weekendOnly || d === 0 || d === 6; }));
 		}
 
-		function spawnBoss(bossId, reason) {
+		function spawnBoss(bossId, reason, forceRare) {
 			if (S.boss) return false;
 			S.victory = null; // прошлая карточка победы уходит
 			var act = activeHeroes();
@@ -968,22 +968,25 @@
 				base = pool[idx];
 			}
 			var maxHpB = Math.round(base.hp * (0.5 + 0.35 * Math.max(1, act.length)) * (1 + (avg - 1) * 0.15));
+			var rare = !!forceRare || rnd() < 0.10; // ~10% спавнов — 💎 редкий: ×1.5 HP и награда
+			if (rare) maxHpB = Math.round(maxHpB * 1.5);
 			var t = now();
 			S.boss = {
 				id: base.id, name: base.name, icon: base.icon, intro: base.intro,
 				rageLine: base.rage || '', deathLine: base.death || '',
 				taunts: base.taunts || ['…'], aura: base.aura || '', spr: base.spr || '',
+				atkHit: base.atkHit || null, rare: rare,
 				hp: maxHpB, maxHp: maxHpB, atk: Math.round(base.atk * 0.7 + avg * 2),
 				startedAt: t, endsAt: t + cfg.bossDuration * 1000,
 				nextAttackAt: t + cfg.bossAttackEvery * 1000,
 				nextSummaryAt: t + cfg.summaryEvery * 1000,
 				damage: dict(), hits: [], lastHitter: '', reason: reason || '', hitsSinceSummary: 0,
 			};
-			broadcast(base.icon + ' РЕЙД! ' + base.name + ' ' + base.intro + (reason ? ' (' + reason + ')' : '') +
+			broadcast((rare ? '💎 РЕДКИЙ! ' : '') + base.icon + ' РЕЙД! ' + base.name + ' ' + base.intro + (reason ? ' (' + reason + ')' : '') +
 				' ❤ ' + bar(maxHpB, maxHpB) + '. Все в бой: !удар и !навык — у вас ' + fmtSec(cfg.bossDuration) + '!');
-			live('Рейд-босс: ' + base.name, base.intro + ' Пишите !удар');
-			log('boss', base.icon + ' Появился босс: ' + base.name + ' (❤ ' + maxHpB + ')');
-			eventEmit('boss', base.icon + ' ' + base.name, 'РЕЙД! ' + (reason || base.intro) + ' · ❤ ' + maxHpB);
+			live('Рейд-босс: ' + base.name + (rare ? ' 💎' : ''), base.intro + ' Пишите !удар');
+			log('boss', (rare ? '💎 Редкий босс: ' : '') + base.icon + ' Появился босс: ' + base.name + ' (❤ ' + maxHpB + ')');
+			eventEmit('boss', (rare ? '💎 ' : '') + base.icon + ' ' + base.name, 'РЕЙД! ' + (reason || base.intro) + ' · ❤ ' + maxHpB);
 			changed();
 			return true;
 		}
@@ -1107,6 +1110,7 @@
 
 		function bossAttack() {
 			var b = S.boss, list = [];
+			var sp = b.atkHit || {}; // уникальная атака босса: цели, пробитие брони, глагол
 			for (var k in b.damage) {
 				var h = S.heroes[k];
 				if (h && h.hp > 0) list.push(h);
@@ -1117,9 +1121,9 @@
 				list[i] = list[j];
 				list[j] = t;
 			}
-			var hitList = list.slice(0, 3), bits = [];
+			var hitList = list.slice(0, Math.min(sp.targets || 3, list.length)), bits = [];
 			hitList.forEach(function (h) {
-				var dmg = Math.max(4, Math.round(b.atk * (0.7 + rnd() * 0.6) - def(h)));
+				var dmg = Math.max(4, Math.round(b.atk * (0.7 + rnd() * 0.6) - def(h) * (1 - (sp.pierce || 0))));
 				h.hp -= dmg;
 				if (h.hp <= 0) {
 					knockOut(h);
@@ -1129,7 +1133,7 @@
 					bits.push(h.name + ' −' + dmg);
 				}
 			});
-			log('boss', b.icon + ' ' + pick(bossTaunts(b)) + ' Удар по: ' + bits.join(', '));
+			log('boss', b.icon + ' ' + pick(bossTaunts(b)) + (sp.verb ? ' — ' + sp.verb + ': ' : ' Удар по: ') + bits.join(', '));
 		}
 
 		function bossTaunts(b) {
@@ -1176,7 +1180,7 @@
 					id: b.id, name: b.name, icon: b.icon, mvp: all[0] ? all[0].name : '', ts: now(),
 					top: all.slice(0, 3).map(function (x) { return { name: x.name, dmg: x.dmg, heal: x.heal }; }),
 				};
-				eventEmit('boss_kill', '🏆 Босс повержен!', b.icon + ' ' + b.name + (all.length ? ' · MVP: ' + all[0].name : ''));
+				eventEmit('boss_kill', '🏆 Босс повержен!', (b.rare ? '💎 ' : '') + b.icon + ' ' + b.name + (all.length ? ' · MVP: ' + all[0].name : ''));
 			} else {
 				all.forEach(function (x) {
 					var h = S.heroes[x.key];
@@ -1536,7 +1540,7 @@
 					id: b.id, name: b.name, icon: b.icon, intro: b.intro, hp: Math.max(0, b.hp), maxHp: b.maxHp,
 				pct: Math.max(0, b.hp) / b.maxHp, left: Math.max(0, (b.endsAt - t) / 1000),
 				top: bossTop(3), hits: b.hits.slice(0, 8), fighters: Object.keys(b.damage).length,
-				quote: b.quote || null, raged: !!b.raged, aura: b.aura || '', spr: b.spr || '',
+				quote: b.quote || null, raged: !!b.raged, aura: b.aura || '', spr: b.spr || '', rare: !!b.rare,
 				} : null,
 				vote: v ? {
 					title: v.title, text: v.text, left: Math.max(0, (v.endsAt - t) / 1000), total: total,
@@ -1586,6 +1590,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.7.0-rc2',
+		version: '1.7.0-rc3',
 	};
 }));

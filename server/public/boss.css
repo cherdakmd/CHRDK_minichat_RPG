@@ -165,3 +165,16 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; c
 /* v1.7: аура босса — шкала в его цвете (без color-mix: совместимость со старым OBS) */
 #bar { --aura: #C62B3F; }
 .bb-fill { background: var(--aura, #C62B3F); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), inset 0 -3px 0 rgba(0, 0, 0, .25); }
+
+/* 💎 редкий босс: бейдж у имени */
+.rare-badge {
+  font-weight: 800; color: #9FF7FF; letter-spacing: .06em;
+  background: rgba(30, 110, 130, .5); border: 1px solid rgba(120, 230, 255, .6);
+  border-radius: 999px; padding: .6vh 1.6vh; margin-left: 1.6vh;
+  font-size: clamp(12px, 2.4vh, 26px); vertical-align: middle;
+  animation: rare-glow 1.2s ease-in-out infinite;
+}
+@keyframes rare-glow {
+  0%, 100% { box-shadow: 0 0 8px rgba(120, 230, 255, .35); }
+  50% { box-shadow: 0 0 22px rgba(120, 230, 255, .85); }
+}

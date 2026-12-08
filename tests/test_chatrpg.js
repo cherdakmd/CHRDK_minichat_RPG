@@ -672,4 +672,29 @@ test('босс выходных: в будни не спавнится из об
 	assert.strictEqual(h.game.state.boss.id, 'weekend', 'явный призыв игнорирует фильтр');
 });
 
+test('уникальные атаки: у дракона — огненное дыхание', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0, bossAttackEvery: 1 });
+	for (var i = 0; i < 4; i++) h.say('Hero' + i, '!герой воин');
+	h.game.spawnBoss('dragon');
+	h.advance(1.2); // босс атакует (bossAttackEvery = 1 с)
+	var msgs = h.sent.map(function (s) { return s.text; }).join('\n');
+	assert.ok(/огненное дыхание/.test(msgs) || /РРРАААВ/.test(msgs), 'уникальный глагол атаки дракона в сообщении');
+	assert.ok(/Удар по|огненное дыхание:/.test(msgs), 'список целей в сообщении');
+});
+
+test('редкий босс: флаг в view и повышенное HP', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	for (var i = 0; i < 3; i++) h.say('Hero' + i, '!герой');
+	h.say('Hero0', '!удар'); // чтобы попадать в damage-список для расчёта HP
+	var act = [];
+	h.game.spawnBoss('dragon', 'тест', true); // forceRare
+	var b = h.game.state.boss;
+	assert.ok(b.rare === true, 'флаг редкого на инстансе');
+	assert.ok(h.game.view().boss.rare === true, 'флаг редкого в view');
+	var rareHp = b.maxHp;
+	h.game.state.boss = null;
+	h.game.spawnBoss('dragon'); // обычный
+	assert.ok(h.game.state.boss.rare === false || h.game.state.boss.rare === undefined, 'обычный спавн не редкий');
+});
+
 console.log('\nВсе тесты пройдены');

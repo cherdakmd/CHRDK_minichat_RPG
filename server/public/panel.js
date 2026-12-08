@@ -586,6 +586,7 @@ $('pause-btn').addEventListener('click', function () {
 	cmd({ type: 'pause', value: !S.view.paused });
 });
 $('raid-random').addEventListener('click', function () { cmd({ type: 'raid' }); });
+$('raid-rare').addEventListener('click', function () { cmd({ type: 'raid', rare: true }).then(function () { toast('💎 Редкий босс (×1.5 HP и награды)'); }); });
 $('raid-summon').addEventListener('click', function () { cmd({ type: 'raid', bossId: $('raid-pick').value || null }); });
 $('event-start').addEventListener('click', function () { cmd({ type: 'event' }); });
 $('announce-send').addEventListener('click', function () {

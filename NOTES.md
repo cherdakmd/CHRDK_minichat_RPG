@@ -715,3 +715,17 @@
   #cb-io-btn (парс, Array-проверка, cmd bosses → замена набора).
 - Тесты 38+27; в тесте конструктора — разбиение реплик, в тесте победы —
   spr/aura.
+
+### 13.4 Уникальные атаки + редкие боссы (v1.7.0-rc3)
+- content.js: у всех 14 боссов atkHit {targets, verb, pierce} — число целей атаки
+  (1–4), пробитие брони (def × (1−pierce)) и глагол в логе («огненное дыхание»).
+- bossAttack(): hitList.slice(0, sp.targets||3); dmg − def(h)*(1−pierce);
+  лог «босс taunt — verb: список». Кастомные боссы без atkHit → дефолт (3 цели).
+- Редкий босс: spawnBoss(bossId, reason, forceRare), rare = force || rnd()<0.10;
+  maxHp ×1.5 (награда ×1.5 автоматом — пулы от maxHp); флаг на инстансе и в
+  view.boss.rare; префикс «💎 РЕДКИЙ!» в broadcast/eventEmit/log.
+- server cmd raid: body.rare → spawnBoss(…, !!body.rare); пульт: кнопка
+  «💎 Редкий» (#raid-rare).
+- Оверлей: .rare-badge «💎 РЕДКИЙ» в шапке карточки (rare-glow мигание);
+  /boss: #bb-rare у имени шкалы.
+- Тесты 40 движка (+уникальная атака дракона, +редкий: флаги) + 27 сервера.

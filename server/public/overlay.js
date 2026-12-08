@@ -143,6 +143,7 @@ function bossHtml(b) {
 		return '<span' + (i === 0 ? ' class="mvp"' : '') + '>' + (i === 0 ? '👑 ' : '') + (i + 1) + '. <b>' + esc(t.name) + '</b> — ' + t.dmg + '</span>';
 	}).join('');
 	return '<div class="boss-head"><span class="boss-icon">' + sprImg(b.spr || b.id, b.icon, 'spr-boss') + '</span>' +
+		(b.rare ? '<span class="rare-badge">💎 РЕДКИЙ</span>' : '') +
 		'<div class="boss-name"><b>' + esc(b.name) + '</b><span class="boss-timer">⏳ ' + fmtSec(b.left) + '</span></div></div>' +
 		bar +
 		'<div class="boss-foot"><span class="muted">❤ ' + b.hp + ' / ' + b.maxHp + '</span>' +

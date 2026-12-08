@@ -220,7 +220,7 @@ function createServer(opts) {
 		var t = body && body.type;
 		switch (t) {
 			case 'raid':
-				game.spawnBoss(body.bossId || null, 'пульт');
+				game.spawnBoss(body.bossId || null, 'пульт', !!body.rare);
 				return { ok: true };
 			case 'event':
 				game.startVote();
