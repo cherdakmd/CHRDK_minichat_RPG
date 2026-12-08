@@ -313,7 +313,7 @@ var OV_NUM = ['overlaySize', 'overlayToastSize', 'overlayToastTime', 'overlayWid
 var OVERLAY_MODULES = [
 	['boss', 'Босс'], ['vote', 'Голосование'], ['ritual', 'Ритуал'],
 	['buffs', 'Баффы'], ['top', 'Топ героев'], ['feed', 'Летопись'],
-	['idle', 'Таймеры'], ['count', 'Счётчик героев'],
+	['idle', 'Таймеры'], ['count', 'Счётчик героев'], ['season', 'Сезон'],
 ];
 
 // живое значение из инпута (пусть URL пересобирается до «Сохранить»)

@@ -149,6 +149,7 @@
 			linkCodes: dict(),     // код привязки -> { key, raw, expires } (не сохраняется)
 			ritual: { count: 0, who: [], lastAt: 0 },  // ритуал призыва босса чатом
 			pendingCoins: dict(),  // 💎 донатов от неизвестных героев: norm(ник) -> сумма
+			season: { week: 1, endAt: t0 + seasonEndMs(), pts: dict() }, // 🏆 недельный лидерборд
 			feed: [],
 			lastEvents: [],
 			paused: false,
@@ -367,6 +368,39 @@
 			h.gold = Math.max(0, h.gold + amount);
 			if (h.gold !== before) achCheck(h); // 🤑 Золотая гора
 			return h.gold - before;
+		}
+
+		/* ---------------- 🏆 сезоны: недельный лидерборд (v1.8) ---------------- */
+		function seasonEndMs() { // до ближайшего понедельника 00:00 (7 дней минимум)
+			var dow = new Date(now()).getDay();
+			return (((8 - dow) % 7) || 7) * 86400000;
+		}
+		function seasonPts(key, pts) {
+			if (!S.season || !key || !(pts > 0)) return;
+			S.season.pts[key] = (S.season.pts[key] || 0) + Math.round(pts);
+		}
+		function seasonTick(t) { // неделя кончилась → подиум, награды, новая неделя
+			if (!S.season || S.season.endAt > t) return;
+			var rows = Object.keys(S.season.pts).map(function (k) {
+				return { key: k, pts: S.season.pts[k], h: S.heroes[k] };
+			}).filter(function (r) { return r.pts > 0; })
+				.sort(function (a, b) { return b.pts - a.pts; })
+				.slice(0, 3);
+			var medals = ['🥇', '🥈', '🥉'], rewards = [500, 300, 150];
+			var lines = rows.map(function (r, i) {
+				if (r.h) addGold(r.h, rewards[i]); // 🏆 награда сезона
+				return medals[i] + ' ' + (r.h ? r.h.name : r.key) + ' — ' + r.pts + ' очк.';
+			});
+			if (rows.length) {
+				broadcast('🏆 Сезон ' + S.season.week + ' завершён! ' + lines.join(' · ') +
+					'. Награда: 500/300/150 💰 — новый сезон начался!');
+				eventEmit('season', '🏆 Сезон завершён!', rows.length ? (rows[0].h ? rows[0].h.name : rows[0].key) + ' — чемпион недели' : '');
+				log('season', '🏆 Сезон ' + S.season.week + ': ' + lines.join(', '));
+			}
+			S.season.week++;
+			S.season.endAt = t + seasonEndMs();
+			S.season.pts = dict();
+			changed();
 		}
 
 		/* ---------------- ачивки героев (v1.8) ---------------- */
@@ -927,6 +961,7 @@
 				win.gold += stake;
 			}
 			win.duelsWon++;
+			seasonPts(win.key, 8); // 🏆 очки сезона за дуэль
 			achCheck(win); // 🤺 Мастер дуэлей
 			S.stats.duels++;
 			var score = Math.max(wa, wb) + ':' + Math.min(wa, wb);
@@ -1208,6 +1243,7 @@
 					if (i === 0) h.potions++;
 					h.bossDamage += x.dmg;
 					h.bossKills++;
+					seasonPts(x.key, Math.max(1, Math.round(x.dmg / 100)) * (b.rare ? 2 : 1) + (i === 0 ? 10 : 0)); // 🏆 очки сезона
 					if (b.id === 'dragon') grantAch(h, 'dragonslayer'); // 🐉
 					achCheck(h); // ⚔ Ветеран рейдов и т.п.
 					n++;
@@ -1465,6 +1501,7 @@
 
 		function tick() {
 			var t = now();
+			seasonTick(t); // 🏆 неделя закончилась → подиум и новая неделя
 			// дуэли, которые никто не принял
 			for (var k in S.duels) if (S.duels[k].expires <= t) { delete S.duels[k]; changed(); }
 			// истёкшие баффы
@@ -1526,6 +1563,7 @@
 				buffs: S.buffs, lastEvents: S.lastEvents, links: S.links,
 				ritual: { count: S.ritual.count, who: S.ritual.who.slice(), lastAt: S.ritual.lastAt },
 				pendingCoins: S.pendingCoins,
+				season: { week: S.season.week, endAt: S.season.endAt, pts: S.season.pts },
 			});
 		}
 
@@ -1564,6 +1602,17 @@
 					var v = Number(o.pendingCoins[k]);
 					if (v > 0) S.pendingCoins[k] = Math.round(v);
 				});
+				if (o.season && typeof o.season === 'object') {
+					S.season = {
+						week: Math.max(1, Number(o.season.week) || 1),
+						endAt: Number(o.season.endAt) || now() + seasonEndMs(),
+						pts: dict(),
+					};
+					Object.keys(o.season.pts || {}).forEach(function (k) {
+						var v = Number(o.season.pts[k]);
+						if (v > 0) S.season.pts[k] = Math.round(v);
+					});
+				}
 				return true;
 			} catch (e) {
 				return false;
@@ -1611,6 +1660,15 @@
 			}),
 				feed: S.feed.slice(0, 8),
 				victory: S.victory || null,
+				season: (function () {
+					var s = S.season, rows = [];
+					Object.keys(s.pts).forEach(function (k) {
+						var h = S.heroes[k];
+						if (s.pts[k] > 0) rows.push({ key: k, name: h ? h.name : k, pts: s.pts[k], clsId: h ? h.cls : '', level: h ? h.level : 0, gold: h ? h.gold : 0 });
+					});
+					rows.sort(function (a, b) { return b.pts - a.pts; });
+					return { week: s.week, left: Math.max(0, (s.endAt - t) / 1000), top: rows.slice(0, 5) };
+				})(),
 				ritual: cfg.viewerSummon && !b && !v && cfg.summonTarget > 0 ? {
 					count: S.ritual.count,
 					target: cfg.summonTarget,
@@ -1644,6 +1702,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.8.0-rc1',
+		version: '1.8.0-rc2',
 	};
 }));

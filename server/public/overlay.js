@@ -46,7 +46,7 @@ if (qs.has('hide')) OV.hide = qs.get('hide');
 if (qs.has('fit')) OV.fit = qs.get('fit') === '1';
 if (qs.has('sound')) OV.sound = qs.get('sound') !== '0';
 
-var VIS = { boss: true, vote: true, ritual: true, buffs: true, top: true, feed: true, idle: true, count: true };
+var VIS = { boss: true, vote: true, ritual: true, buffs: true, top: true, feed: true, idle: true, count: true, season: true };
 var scale = OV.scale, width = OV.width;
 var lastView = null, snowDone = false;
 
@@ -272,6 +272,17 @@ function render(v) {
 	(v.top || []).forEach(function (h) { CLS_MAP[h.name] = h.clsId; }); // имя → спрайт для ленты
 	updateTop(v.top || []);
 	heroFx(v.top || []);
+	var se = v.season; // 🏆 сезон: топ недели и таймер
+	if (se && VIS.season && se.top.length) {
+		$('season-week').textContent = '№' + se.week;
+		$('season-left').textContent = '⏳ ' + fmtSec(se.left);
+		$('season-list').innerHTML = se.top.map(function (r, i) {
+			return '<div class="top-row"><span class="medal">' + (['🥇', '🥈', '🥉', '4.', '5.'][i] || '') + '</span>' +
+				'<span class="ico">' + sprImg(r.clsId, '👤', 'spr-hero') + '</span><span class="nm">' + esc(r.name) + '</span>' +
+				'<span class="lvl">' + r.pts + ' очк.</span></div>';
+		}).join('');
+	}
+	$('season').hidden = !(se && VIS.season && se.top.length);
 	$('feed-list').innerHTML = feedHtml(v.feed);
 	renderRitual(v);
 
@@ -685,6 +696,9 @@ function runDemo() {
 			vote: null, buffs: [],
 			top: heroes.map(function (h) { return { name: h.name, icon: h.icon, cls: h.clsId, clsId: h.clsId, level: h.level, gold: h.gold, down: h.down, hp: h.hp, maxHp: h.maxHp }; }),
 			feed: feed, ritual: null,
+			season: { week: 3, left: 86400 * 2.4, top: heroes.slice(0, 5).map(function (h, i) {
+				return { name: h.name, pts: 340 - i * 55, clsId: h.clsId, level: h.level, gold: h.gold };
+			}) },
 			victory: victory,
 			nextBossIn: boss ? null : idle * 0.8 + 4, raidEvery: 12, nextEventIn: null,
 		};
