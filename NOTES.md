@@ -875,3 +875,18 @@
   Проверено локально: 112 файлов, engine ×15, net, спрайты, start.bat CRLF.
 - start.bat: дружелюбная проверка «нет engine\game.js → папка распакована
   неполностью» вместо stack trace.
+
+### 2.0.1: скан текста + сырой JSON в диагностике
+- Скрин пользователя: платформы из его вкладок MiniChat («шмукудфн», «TG
+  BOT», «донатон», «донат») зарегистрированы, бот писал в чаты, но
+  «Игроки 0» и «без голосов» → сообщения приходят БЕЗ извлекаемого текста.
+- ВАЖНО: в OBS источником был index.html (классическая страница со своей
+  игрой!) — две игры воюют за команды; в README предупреждение.
+- messageText: MessageKit(+Data.Message) → Message/Text/Data.Text|Message
+  → scanText (поля /text|message|msg|content|body|caption|value|comment/i,
+  мусорные /guid|id|color|url|date|avatar|image|badge|service|name|user|
+  title|token|hash|key/i, глубина ≤3, ≤500 симв.)
+- onDiag no-text несёт sample: JSON.stringify(d).slice(0,220) → diagLog
+  «⚠ без текста … JSON: {…}» — следующий скрин даст ТОЧНЫЙ формат.
+- Урок: edit_file отчитался успехом, но правка не легла в файл (проверять
+  grep-ом!); повторная вставка python-ом.
