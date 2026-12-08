@@ -36,6 +36,15 @@ var VIS = { boss: true, vote: true, ritual: true, buffs: true, top: true, feed: 
 if (!VIS.top) $('top-card').hidden = true;
 if (!VIS.feed) $('feed-card').hidden = true;
 
+// защита от «пустого экрана»: все блоки скрыты — объясняем, что это настройка, а не поломка
+var anyVisible = Object.keys(VIS).some(function (k) { return VIS[k]; });
+if (!anyVisible) {
+	var note = document.createElement('div');
+	note.className = 'empty-note';
+	note.textContent = 'Все блоки скрыты настройками (?hide=…) — здесь будут только всплывашки событий. Вернуть блоки: пульт → Настройки → «Оверлей для OBS».';
+	$('stage').appendChild(note);
+}
+
 /* шрифт (?font=game|pixel|arial|verdana|system) */
 var FONTS = ['game', 'pixel', 'arial', 'verdana', 'system'];
 var font = qs.get('font');

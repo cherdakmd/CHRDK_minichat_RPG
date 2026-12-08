@@ -354,6 +354,11 @@ function overlayUrl() {
 function updateOverlayUrl() {
 	var el = $('overlay-url');
 	if (el) el.value = overlayUrl();
+	var warn = $('overlay-warn');
+	if (warn) warn.hidden = OVERLAY_MODULES.some(function (m) {
+		var c = $('ov-hide-' + m[0]);
+		return c && c.checked;
+	});
 }
 
 function applyOverlayPreset(name) {
