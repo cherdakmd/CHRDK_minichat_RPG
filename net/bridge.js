@@ -27,19 +27,46 @@
 		return String(s || '').toLowerCase();
 	}
 
+	// ключи, в которых ищем текст (последняя надежда), и мусорные (ID, ссылки…)
+	var TEXT_KEY = /text|message|msg|content|body|caption|value|comment/i;
+	var JUNK_KEY = /guid|id$|^id|color|url|date|avatar|image|badge|service|name|user|title|token|hash|key/i;
+
+	// поиск строки-текста в глубине объекта: MiniChat у части площадок кладёт
+	// сообщение в нестандартные поля (MessageKit пуст, Message/Text отсутствуют)
+	function scanText(o, depth) {
+		if (!o || typeof o !== 'object' || depth > 3) return '';
+		var best = '';
+		for (var k in o) {
+			var v = o[k];
+			if (typeof v === 'string') {
+				if (TEXT_KEY.test(k) && !JUNK_KEY.test(k)) {
+					var s = v.trim();
+					if (s && s.length <= 500 && s.length > best.length) best = s;
+				}
+			} else if (v && typeof v === 'object') {
+				var r = scanText(v, depth + 1);
+				if (r.length > best.length) best = r;
+			}
+		}
+		return best;
+	}
+
 	// текст сообщения из MessageKit (Text/Mention/URL), смайлики пропускаются
 	function messageText(d) {
 		if (Array.isArray(d.MessageKit) && d.MessageKit.length) {
 			var s = d.MessageKit.map(function (p) {
 				var t = lower(p && p.Type);
 				if (t === 'text' || t === 'mention' || t === 'url' || t === 'unknown')
-					return (p.Data && p.Data.Text) || p.Text || '';
+					return (p.Data && (p.Data.Text || p.Data.Message)) || p.Text || p.Message || '';
 				return ' ';
 			}).join('').replace(/\s+/g, ' ').trim();
 			if (s) return s; // MessageKit разобрался — ок
 		}
 		// запасные пути: у части сборок MiniChat текст лежит не в MessageKit
-		return String(d.Message || d.Text || (d.Data && d.Data.Text) || '').trim();
+		var direct = String(d.Message || d.Text || (d.Data && (d.Data.Text || d.Data.Message)) || '').trim();
+		if (direct) return direct;
+		// последняя надежда: скан всех полей на предмет текста
+		return scanText(d, 0).trim();
 	}
 
 	// платформа сообщения: основное поле Service, затем запасные варианты
@@ -157,6 +184,8 @@
 				kind: text ? 'message' : 'no-text',
 				service: service, name: d.UserName || 'Аноним', text: text,
 				keys: Object.keys(d || {}).join(','),
+				// сырой JSON — единственный способ увидеть реальный формат MiniChat
+				sample: JSON.stringify(d).slice(0, 220),
 			});
 			if (!text) return;
 			this.opts.onMessage && this.opts.onMessage({

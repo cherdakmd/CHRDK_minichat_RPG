@@ -341,6 +341,34 @@ function say(app, name, text, service, roles) {
 		}
 	});
 
+	await test('bridge: текст находится в нестандартных полях (MiniChat 0.15), сэмпл JSON в диагностике', async function () {
+		var Bridge = require('../net/bridge.js');
+		var OrigWS = global.WebSocket;
+		global.WebSocket = function () { this.readyState = 1; this.send = function () {}; this.close = function () {}; };
+		try {
+			var seen = [], diag = [];
+			var b = new Bridge.MinichatBridge({
+				sendInterval: 1000, maxLen: 450,
+				onMessage: function (m) { seen.push(m); },
+				onDiag: function (d) { diag.push(d); },
+			});
+			// текст в нестандартном поле глубоко внутри — скан находит
+			b.handle({ Type: 'Message', Data: { Service: 'Twitch', UserName: 'x', Custom: { Content: '!герой' } } });
+			assert.equal(seen.length, 1, 'текст найден сканом: ' + JSON.stringify(seen));
+			assert.equal(seen[0].text, '!герой');
+			// обычные формы по-прежнему работают
+			b.handle({ Type: 'Message', Data: { Service: 'Twitch', UserName: 'x', Message: '!поход' } });
+			assert.equal(seen[1].text, '!поход');
+			// сообщение совсем без текста → сэмпл JSON для диагностики
+			b.handle({ Type: 'Message', Data: { Service: 'Twitch', UserName: 'x', Weird: 1 } });
+			var nt = diag.filter(function (d) { return d.kind === 'no-text'; })[0];
+			assert.ok(nt && /Weird/.test(nt.sample), 'сэмпл JSON присутствует в диагностике: ' + JSON.stringify(nt));
+		} finally {
+			if (b) b.stop(); // гасим setInterval моста — иначе процесс не завершится (урок CI)
+			global.WebSocket = OrigWS;
+		}
+	});
+
 	await test('bridge: MiniChat — нормальный чат (платформа из окна MiniChat), Unknown фильтруется', async function () {
 		var Bridge = require('../net/bridge.js');
 		var OrigWS = global.WebSocket;

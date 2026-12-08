@@ -153,7 +153,8 @@ function createServer(opts) {
 					diagLog.unshift({
 						ts: Date.now(), verdict: 'no-text',
 						service: d.service, name: d.name,
-						text: '⚠ без текста (поля: ' + String(d.keys || '').slice(0, 70) + ')',
+						text: '⚠ без текста (поля: ' + String(d.keys || '').slice(0, 70) + ')' +
+							(d.sample ? ' JSON: ' + d.sample : ''),
 					});
 					if (diagLog.length > 16) diagLog.length = 16;
 				}
