@@ -46,6 +46,7 @@ var SERVER_DEFAULTS = {
 	overlayToastTime: 5,   // секунд до исчезновения всплывашки (?toast=8)
 	overlayHide: '',       // скрытые блоки через запятую: boss,vote,ritual,buffs,top,feed,idle,count (?hide=)
 	overlayParticles: '',  // частицы атмосферы: '' | snow | embers | stars
+	customBosses: [],      // боссы из конструктора пульта (v1.7)
 };
 
 // сервисы, в чат которых писать нельзя (дублирует список моста — для пульта)
@@ -100,6 +101,7 @@ function createServer(opts) {
 	});
 	var savedGame = store.readSave();
 	if (savedGame) log('сохранение загружено: ' + cfgDir);
+	game.setCustomBosses(settings.customBosses); // боссы из конструктора — в пул спавна
 
 	function markDirty() { game.state.dirty = true; }
 
@@ -200,7 +202,8 @@ function createServer(opts) {
 			demo: demoMode,
 			services: serviceInfo(),
 			heroes: heroList(),
-			bosses: ChatRPG.content.bosses.map(function (b) { return { id: b.id, name: b.name, icon: b.icon }; }),
+			bosses: ChatRPG.content.bosses.map(function (b) { return { id: b.id, name: b.name, icon: b.icon }; })
+				.concat((settings.customBosses || []).map(function (c) { return { id: c.id, name: c.name, icon: c.icon, custom: true }; })),
 			settings: { server: settings, game: game.config },
 			sentLog: sentLog,
 			incomingLog: incomingLog,
@@ -253,6 +256,13 @@ function createServer(opts) {
 				settings.platforms[lower(body.service)] = { replies: !!body.replies };
 				persistConfig();
 				return { ok: true };
+			case 'bosses': // конструктор боссов: полный список с пульта
+				if (!Array.isArray(body.list)) return { ok: false, error: 'нужен массив list' };
+				if (body.list.length > 30) return { ok: false, error: 'не больше 30 боссов' };
+				settings.customBosses = body.list;
+				game.setCustomBosses(settings.customBosses);
+				persistConfig();
+				return { ok: true, count: settings.customBosses.length };
 			case 'settings': {
 				if (body.game) for (var k in body.game) {
 					if (k in ChatRPG.DEFAULTS) game.config[k] = body.game[k];

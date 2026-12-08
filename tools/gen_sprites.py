@@ -17,6 +17,18 @@ def render_rows(rows, pal):
             out.append('<rect x="%d" y="%d" width="1" height="1" fill="%s"/>' % (x, y, c))
     return out, used
 
+def render_rows(rows, pal):
+    out = []
+    used = {}
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch == '.':
+                continue
+            c = pal[ch]
+            used[ch] = used.get(ch, 0) + 1
+            out.append('<rect x="%d" y="%d" width="1" height="1" fill="%s"/>' % (x, y, c))
+    return out, used
+
 def make(name, pal, rows):
     assert len(rows) == S, name + ': rows=' + str(len(rows))
     for i, r in enumerate(rows):
@@ -261,5 +273,120 @@ make('dragon',
       '..GG....GG.G....',
       '.GG.....GG..G...',
       '........GG......'])
+
+# ---------------------------------------------------------------- новые боссы (v1.7)
+make('alchemist',
+     {'G': '#5E9C3F', 'D': '#487A2F', 'K': '#FFD8A8', 'F': '#BEE8FF', 'P': '#7CFF6B', 'T': '#7A5230', 'E': '#FFD34D', 'A': '#8C6E4E', 'M': '#2E4A20'},
+     ['.............T..',
+      '............TT..',
+      '..G.GGGGG..FFF..',
+      '..GGGGGGG..FPF..',
+      '..GGEKKKGG.FPF..',
+      '..GGGGGGGG.FPF..',
+      '...GGMMGG..FDF..',
+      '...GGGGGGG.FFF..',
+      '..GGGGGGGGG..F..',
+      '..GGAAAAAGG.....',
+      '..GGAAAAAGG.....',
+      '..GGAAAAAGG.....',
+      '...GGGGGGG......',
+      '...GGGGGGG......',
+      '...GG...GG......',
+      '..DGG...GGD.....'])
+
+make('pirate',
+     {'H': '#2A2A34', 'K': '#E8B08A', 'E': '#1E1E28', 'C': '#7A2E3A', 'G': '#E8C26A', 'S': '#C6D4E4', 'B': '#3A2A1E', 'W': '#E8E4D8', 'M': '#6E4628', 'D': '#17110D'},
+     ['...HHHHHHH......',
+      '..HHHHHHHHH.....',
+      '.HHWWHHHHHHH..S.',
+      '...KKKKKKKK..S..',
+      '..KKEKKKKKK.S...',
+      '..KKKKKKKKM.S...',
+      '...KKKKKKK.SS...',
+      '...CCCCCCCG.....',
+      '..CCCCCCCCCG....',
+      '..CCCCCCCCC.....',
+      '..CCGGGCCGG.....',
+      '..CCCCCCCCC.....',
+      '...CCCCCCC......',
+      '...BBB.BBB......',
+      '...BBB.BBB......',
+      '..DBBB.BBBB.....'])
+
+make('deathknight',
+     {'A': '#3E4A5E', 'S': '#6E7F96', 'W': '#DDE4EE', 'E': '#FF5A5F', 'R': '#7A2A3A', 'B': '#C6D4E4', 'T': '#5A3A22', 'D': '#2A3342'},
+     ['..W.........BB..',
+      '..WW........BB..',
+      '..WWAAAAAAAA.B..',
+      '..WASSSSSSA..B..',
+      '..WASEESEEA..B..',
+      '..WASSSSSSA..B..',
+      '...DDSSSSDD..B..',
+      '...RRRDDRRA.TT..',
+      '..RRRRDDRRAA....',
+      '..RRRAADAAAA....',
+      '..RRRAADAAAA....',
+      '..RRRAAAAAAA....',
+      '...RAAAAAAAA....',
+      '...AAA..AAA.....',
+      '...AAA..AAA.....',
+      '..DAAA..AAAD....'])
+
+make('elemental',
+     {'F': '#FF9F43', 'Y': '#FFD34D', 'R': '#B03A3A', 'W': '#FFF8E8', 'D': '#8C4A2B'},
+     ['......R.........',
+      '.....RRR..R.....',
+      '....RRFRR.RR....',
+      '....RFFFRRFR....',
+      '...RRFFFFFFRR...',
+      '...RFFYYYYFFR...',
+      '..RRFFYYYYFFRR..',
+      '..RFFWWYYWWFFR..',
+      '..RFFYYYYYYFFR..',
+      '..RRFYYYYYYFRR..',
+      '...RFFFYYFFFR...',
+      '...RRFFFFFFRR...',
+      '....RRFRRFRR....',
+      '....RRR..RRR....',
+      '...DRR....RRD...',
+      '...DD......DD...'])
+
+make('minotaur',
+     {'B': '#8C5E3A', 'D': '#6E4628', 'W': '#E8E4D8', 'E': '#FF5A5F', 'G': '#E8C26A', 'M': '#3A2A1C', 'L': '#5A3A28'},
+     ['..WW........WW..',
+      '..WWW......WWW..',
+      '...WWBBBBBBWW...',
+      '....BBBBBBBB....',
+      '....BEBBBBEB....',
+      '....BBBBBBBB....',
+      '.....BMMMMB.....',
+      '.....BMGMGB.....',
+      '....BBBBBBBB....',
+      '...BBBBBBBBBB...',
+      '..BBBBLLLLBBBB..',
+      '..BBBBLLLLBBBB..',
+      '..BBBBLLLLBBBB..',
+      '...BBBB..BBBB...',
+      '...BBB....BBB...',
+      '..DBBB....BBBD..'])
+
+make('witch',
+     {'P': '#5A4A7E', 'D': '#443860', 'S': '#9CB878', 'E': '#FFD34D', 'O': '#7FE3B0', 'T': '#7A5230', 'B': '#2E3A26'},
+     ['.......PP.......',
+      '......PPPP..O...',
+      '.....PPPPPP.O...',
+      '..BBBBBBBBBB.O..',
+      '....SSSSSS...O..',
+      '....SESSSES..O..',
+      '....SSSSSS...O..',
+      '.....SSSS....T..',
+      '....PPPPPP...T..',
+      '...PPPPPPPP..T..',
+      '..PPPPPPPPPP.T..',
+      '..PPPPPPPPPP.T..',
+      '..PPPPPPPPPP.T..',
+      '...PPPPPPPP..T..',
+      '...PP....PP..T..',
+      '..DPP....PPD.T..'])
 
 print('done')

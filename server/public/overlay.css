@@ -360,3 +360,6 @@ body[data-font="system"]  { --font-title: system-ui, -apple-system, 'Segoe UI', 
 }
 .star { position: absolute; color: #CFE8FF; text-shadow: 0 0 6px rgba(140, 200, 255, .9); animation: star-twinkle ease-in-out infinite; }
 @keyframes star-twinkle { 0%, 100% { opacity: .15; } 50% { opacity: .95; } }
+
+/* v1.7: аура босса — мягкое свечение карточки в его цвете (rage перекрывает) */
+.card.boss { box-shadow: 0 0 26px -8px var(--aura, rgba(0, 0, 0, .6)); }

@@ -148,11 +148,13 @@ function render(v, evs) {
 	var bar = $('bar');
 	bar.hidden = !b;
 	bar.classList.toggle('away', !b);
-	var SPRITES = { warrior: 1, mage: 1, ranger: 1, cleric: 1, goblin: 1, troll: 1, spider: 1, lich: 1, kraken: 1, giant: 1, demon: 1, dragon: 1 };
+	var SPRITES = { warrior: 1, mage: 1, ranger: 1, cleric: 1, goblin: 1, troll: 1, spider: 1, lich: 1, kraken: 1, giant: 1, demon: 1, dragon: 1, alchemist: 1, pirate: 1, deathknight: 1, elemental: 1, minotaur: 1, witch: 1 };
 	if (b) {
-		$('bb-icon').innerHTML = (b.id && SPRITES[b.id])
-			? '<img class="spr" src="/sprites/' + b.id + '.svg" data-fb="1" alt="' + esc(b.icon) + '" title="' + esc(b.icon) + '">'
+		var sprId = (b.spr && SPRITES[b.spr]) ? b.spr : b.id;
+		$('bb-icon').innerHTML = (sprId && SPRITES[sprId])
+			? '<img class="spr" src="/sprites/' + sprId + '.svg" data-fb="1" alt="' + esc(b.icon) + '" title="' + esc(b.icon) + '">'
 			: esc(b.icon);
+		bar.style.setProperty('--aura', b.aura || '#C62B3F'); // аура босса на шкале
 		$('bb-name').textContent = b.name;
 		var pct = Math.max(0, Math.min(1, b.pct)) * 100;
 		$('bb-fill').style.width = pct + '%';

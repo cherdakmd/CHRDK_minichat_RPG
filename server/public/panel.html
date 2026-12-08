@@ -53,6 +53,46 @@
       </div>
     </div>
 
+    <details class="acc">
+      <summary>🛠 Конструктор боссов<span class="acc-hint">свои боссы попадают в общий спавн и в список призыва</span></summary>
+      <div class="acc-body">
+        <div id="cb-list"></div>
+        <div class="row" style="margin-top:8px">
+          <input class="input" id="cb-name" placeholder="Имя босса" style="flex:2" maxlength="40">
+          <input class="input" id="cb-icon" placeholder="👺" style="flex:0 0 64px" maxlength="8">
+        </div>
+        <div class="row">
+          <input class="input" id="cb-hp" type="number" min="50" max="500000" placeholder="HP (500)" style="flex:1">
+          <input class="input" id="cb-atk" type="number" min="1" max="1000" placeholder="Атака (20)" style="flex:1">
+        </div>
+        <div class="row">
+          <input class="input" id="cb-intro" placeholder="Интро: …выполз из катакомб и требует дань!" style="flex:1" maxlength="200">
+        </div>
+        <div class="row">
+          <input class="input" id="cb-taunt" placeholder="Реплика в бою: РРРААВ!" style="flex:1" maxlength="80">
+          <input class="input" id="cb-rage" placeholder="Фраза ярости (≤25%)" style="flex:1" maxlength="120">
+        </div>
+        <div class="row">
+          <input class="input" id="cb-death" placeholder="Предсмертная фраза (≤10%)" style="flex:1" maxlength="120">
+        </div>
+        <div class="row">
+          <select id="cb-sprite" class="select" style="flex:1"></select>
+          <input id="cb-aura" type="color" value="#B967FF" title="Цвет ауры" style="width:44px;height:36px;padding:0;border:0">
+          <label class="cb-weekend"><input type="checkbox" id="cb-weekend"> босс выходных</label>
+        </div>
+        <div class="row cb-preview-row">
+          <span id="cb-preview" class="cb-preview"></span>
+          <span style="flex:1"></span>
+          <button id="cb-save" class="btn">💾 Сохранить босса</button>
+          <button id="cb-clear" class="btn btn-ghost">➕ Новый</button>
+        </div>
+        <p class="muted-sm">HP и атака — базовые: масштаб под героев подставится сам.
+        Спрайт берётся у готовых боссов; иконка-эмодзи — запасной вариант.
+        «Босс выходных» попадает в общий спавн только в субботу и воскресенье.</p>
+      </div>
+    </details>
+    </div>
+
     <div class="card">
       <div class="card-title">Событие и объявления</div>
       <div id="vote-frame" hidden>

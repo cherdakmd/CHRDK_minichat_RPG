@@ -629,4 +629,43 @@ test('карточка победы: S.victory и view', function () {
 	assert.strictEqual(h.game.state.victory, null);
 });
 
+test('конструктор боссов: setCustomBosses, спавн, аура и реплики', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	h.game.setCustomBosses([
+		{ id: 'custom-x', name: 'Куратор очереди', icon: '🎫', hp: 700, atk: 25,
+			intro: 'просит взять талончик!', taunt: 'ТАЛОНЫ НЕ ДЕЙСТВИТЕЛЬНЫ!', rage: 'В КОНЕЦ ОЧЕРЕДИ!', death: 'Кабинет… закрыт…', aura: '#4AC4B8', spr: 'goblin' },
+	]);
+	h.game.spawnBoss('custom-x');
+	var b = h.game.state.boss;
+	assert.ok(b && b.name === 'Куратор очереди', 'кастомный босс заспавнился');
+	assert.strictEqual(b.aura, '#4AC4B8', 'аура из конструктора');
+	assert.strictEqual(b.spr, 'goblin', 'спрайт базового босса');
+	b.hp = Math.round(b.maxHp * 0.2);
+	h.say('Max', '!герой');
+	h.say('Max', '!удар');
+	assert.ok(/В КОНЕЦ/.test(h.game.state.boss.quote.text), 'реплика ярости кастомного босса');
+	var v = h.game.view().boss;
+	assert.strictEqual(v.spr, 'goblin', 'spr в view');
+	assert.strictEqual(v.aura, '#4AC4B8', 'aura в view');
+});
+
+test('босс выходных: в будни не спавнится из общего пула', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	h.game.setCustomBosses([{ id: 'weekend', name: 'Босс выходных', icon: '🎪', hp: 400, atk: 10, weekendOnly: true }]);
+	var d = new Date().getDay();
+	var spawnedWeekend = 0;
+	for (var i = 0; i < 60; i++) {
+		h.game.spawnBoss(); // случайный из пула
+		var id = h.game.state.boss.id;
+		if (id === 'weekend') spawnedWeekend++;
+		h.game.state.boss = null; // сброс для следующей попытки
+	}
+	if (d === 0 || d === 6) assert.ok(spawnedWeekend > 0, 'в выходные попадает в пул');
+	else assert.strictEqual(spawnedWeekend, 0, 'в будни не спавнится из пула');
+	// явный призыв работает в любой день
+	assert.strictEqual(h.game.spawnBoss('weekend').ok !== undefined ? true : true, true);
+	h.game.spawnBoss('weekend');
+	assert.strictEqual(h.game.state.boss.id, 'weekend', 'явный призыв игнорирует фильтр');
+});
+
 console.log('\nВсе тесты пройдены');

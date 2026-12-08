@@ -919,22 +919,56 @@
 			return list;
 		}
 
+		/* ---------------- боссы из конструктора пульта ---------------- */
+		var customBosses = [];
+		function setCustomBosses(list) {
+			if (!Array.isArray(list)) list = [];
+			customBosses = list.slice(0, 30).map(function (c, i) {
+				c = c && typeof c === 'object' ? c : {};
+				return {
+					id: String(c.id || 'custom-' + (i + 1)).slice(0, 40),
+					name: String(c.name || 'Безымянный босс').slice(0, 40),
+					icon: String(c.icon || '👹').slice(0, 8),
+					hp: Math.max(50, Math.min(500000, Math.round(Number(c.hp) || 500))),
+					atk: Math.max(1, Math.min(1000, Math.round(Number(c.atk) || 20))),
+					intro: String(c.intro || 'вышел из тени и жаждет боя!').slice(0, 200),
+					rage: String(c.rage || 'РААААВ!').slice(0, 120),
+					death: String(c.death || 'Это… не конец…').slice(0, 120),
+					taunts: [String(c.taunt || 'РРРААВ!').slice(0, 80)],
+					aura: /^#[0-9a-fA-F]{6}$/.test(String(c.aura || '')) ? String(c.aura) : '#B967FF',
+					spr: String(c.spr || '').slice(0, 30),
+					weekendOnly: !!c.weekendOnly,
+					custom: true,
+				};
+			});
+			return customBosses.length;
+		}
+		function spawnPool() { // «боссы выходных» попадают в общий пул только в субботу и воскресенье
+			var d = new Date().getDay();
+			return C.bosses.concat(customBosses.filter(function (c) { return !c.weekendOnly || d === 0 || d === 6; }));
+		}
+
 		function spawnBoss(bossId, reason) {
 			if (S.boss) return false;
 			S.victory = null; // прошлая карточка победы уходит
 			var act = activeHeroes();
 			var avg = act.length ? act.reduce(function (s, h) { return s + h.level; }, 0) / act.length : 1;
+			var pool = spawnPool();
 			var base = null;
-			if (bossId) C.bosses.forEach(function (b) { if (b.id === bossId) base = b; });
+			if (bossId) {
+				C.bosses.forEach(function (b) { if (b.id === bossId) base = b; });
+				if (!base) customBosses.forEach(function (c) { if (c.id === bossId) base = c; });
+			}
 			if (!base) {
-				var idx = clamp(Math.floor(avg / 3) + rint(-1, 2), 0, C.bosses.length - 1);
-				base = C.bosses[idx];
+				var idx = clamp(Math.floor(avg / 3) + rint(-1, 2), 0, pool.length - 1);
+				base = pool[idx];
 			}
 			var maxHpB = Math.round(base.hp * (0.5 + 0.35 * Math.max(1, act.length)) * (1 + (avg - 1) * 0.15));
 			var t = now();
 			S.boss = {
 				id: base.id, name: base.name, icon: base.icon, intro: base.intro,
 				rageLine: base.rage || '', deathLine: base.death || '',
+				taunts: base.taunts || ['…'], aura: base.aura || '', spr: base.spr || '',
 				hp: maxHpB, maxHp: maxHpB, atk: Math.round(base.atk * 0.7 + avg * 2),
 				startedAt: t, endsAt: t + cfg.bossDuration * 1000,
 				nextAttackAt: t + cfg.bossAttackEvery * 1000,
@@ -1095,9 +1129,7 @@
 		}
 
 		function bossTaunts(b) {
-			var base = null;
-			C.bosses.forEach(function (x) { if (x.id === b.id) base = x; });
-			return base ? base.taunts : ['…'];
+			return b.taunts && b.taunts.length ? b.taunts : ['…'];
 		}
 
 		function finishBoss(win) {
@@ -1500,7 +1532,7 @@
 					id: b.id, name: b.name, icon: b.icon, intro: b.intro, hp: Math.max(0, b.hp), maxHp: b.maxHp,
 				pct: Math.max(0, b.hp) / b.maxHp, left: Math.max(0, (b.endsAt - t) / 1000),
 				top: bossTop(3), hits: b.hits.slice(0, 8), fighters: Object.keys(b.damage).length,
-				quote: b.quote || null, raged: !!b.raged,
+				quote: b.quote || null, raged: !!b.raged, aura: b.aura || '', spr: b.spr || '',
 				} : null,
 				vote: v ? {
 					title: v.title, text: v.text, left: Math.max(0, (v.endsAt - t) / 1000), total: total,
@@ -1537,6 +1569,7 @@
 			load: load,
 			spawnBoss: spawnBoss,
 			startVote: startVote,
+			setCustomBosses: setCustomBosses,
 			config: cfg,
 			state: S,
 			_internal: { maxHp: maxHp, atk: atk, def: def, xpNeed: xpNeed, keyOf: keyOf },
@@ -1549,6 +1582,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.6.0',
+		version: '1.7.0-rc1',
 	};
 }));
