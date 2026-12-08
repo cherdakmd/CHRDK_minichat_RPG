@@ -341,6 +341,29 @@ function say(app, name, text, service, roles) {
 		}
 	});
 
+	await test('bridge: MiniChat — нормальный чат (платформа из окна MiniChat), Unknown фильтруется', async function () {
+		var Bridge = require('../js/bridge.js');
+		var OrigWS = global.WebSocket;
+		global.WebSocket = function () { this.readyState = 1; this.send = function () {}; this.close = function () {}; };
+		try {
+			var b = new Bridge.MinichatBridge({ sendInterval: 1e9, maxLen: 450 });
+			// сообщение из окна MiniChat: сервис MiniChat больше не в NO_CHAT
+			b.handle({ Type: 'Message', Data: { Service: 'MiniChat', UserName: 'dedworkshop', UserID: '1', MessageKit: [{ Type: 'Text', Data: { Text: '!герой' } }] } });
+			assert.ok(b.services.MiniChat, 'сервис MiniChat зафиксирован в платформах');
+			// сообщение без платформы → Unknown → не фиксируется
+			b.handle({ Type: 'Message', Data: { UserName: 'x', Message: 'привет' } });
+			assert.ok(!b.services.Unknown, 'Unknown не попадает в платформы');
+			// ответ в MiniChat уходит адресно (не в broadcast)
+			var sentTo = null;
+			b.raw = function (m) { sentTo = m.Data && m.Data.Service; };
+			b.reply('MiniChat', 'тест');
+			b.flush();
+			assert.equal(sentTo, 'MiniChat', 'ответ адресуется в MiniChat');
+		} finally {
+			global.WebSocket = OrigWS;
+		}
+	});
+
 	await test('bridge: rateLimiter — окно 60 с, лишние тексты копятся в дайджест', async function () {
 		var Bridge = require('../js/bridge.js');
 		var lim = Bridge.rateLimiter(2);

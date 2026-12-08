@@ -15,7 +15,8 @@
 	'use strict';
 
 	// сервисы, в чат которых писать нельзя/бессмысленно (донатные площадки и т.п.)
-	var NO_CHAT = ['minichat', 'unknown', 'donationalerts', 'donatepay', 'qiwidonate', 'donatty', 'donatestream',
+	// MiniChat — нормальный чат (стример тестирует из его окна), unknown — заглушка без платформы
+	var NO_CHAT = ['unknown', 'donationalerts', 'donatepay', 'qiwidonate', 'donatty', 'donatestream',
 		'oda', 'streamengine', 'boosty', 'streamer.bot'];
 	var DONATION_TYPES = ['donation', 'support'];
 
@@ -140,7 +141,8 @@
 		if (!msg || !msg.Data) return;
 		var type = lower(msg.Type), d = msg.Data;
 		if (type === 'message') {
-			var service = d.Service || 'Unknown';
+			var service = d.Service || d.Platform || d.Source || d.Network ||
+				(d.Meta && (d.Meta.Service || d.Meta.Platform || d.Meta.Source)) || 'Unknown';
 			if (NO_CHAT.indexOf(lower(service)) < 0) this.services[service] = Date.now();
 			var text = messageText(d);
 			if (this.opts.onDiag) this.opts.onDiag({
