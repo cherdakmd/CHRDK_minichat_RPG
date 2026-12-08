@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>⚔ Chat RPG — оверлей</title>
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/overlay.css">
@@ -44,14 +45,14 @@
 
   <div id="buffs" class="buffs" hidden></div>
 
-  <div class="card top-card">
+  <div id="top-card" class="card top-card">
     <div class="card-title"><span>🏆 Герои чата</span><span id="top-count" class="top-count"></span></div>
     <div id="top"></div>
   </div>
 
-  <div class="card feed-card">
+  <div id="feed-card" class="card feed-card">
     <div class="card-title">📜 Летопись</div>
-    <div id="feed"></div>
+    <div id="feed-list"></div>
   </div>
 
   <div id="idle-strip" class="idle" hidden></div>

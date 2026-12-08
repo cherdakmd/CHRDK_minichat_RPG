@@ -120,17 +120,26 @@
     </div>
     <div class="card">
       <div class="card-title">Оверлей для OBS</div>
-      <p class="muted-sm">Настрой вид и звук оверлея — скопируй готовый адрес в источник «Браузер».
-      Автоподгонка тянет оверлей под любой размер источника (потянул в OBS — текст сам крупнее).</p>
+      <p class="muted-sm">Настрой вид, шрифт и звук — скопируй готовый адрес в источник «Браузер».
+      Автоподгонка тянет оверлей под любой размер источника (потянул в OBS — текст сам крупнее),
+      а на телефоне сам сужает макет, чтобы текст был крупным.</p>
       <div id="overlay-settings" class="form-grid"></div>
       <label class="check"><input type="checkbox" id="ov-fit"> Автоподгонка под размер источника (?fit=1)</label>
       <label class="check"><input type="checkbox" id="ov-sound"> Звуки событий в оверлее</label>
+      <p class="muted-sm" style="margin:8px 0 4px"><b>Показывать блоки:</b></p>
+      <div id="overlay-modules"></div>
+      <p class="muted-sm" style="margin:8px 0 4px"><b>Пресеты источника:</b></p>
+      <div class="row">
+        <button class="btn btn-ghost" data-preset="phone">📱 Телефон (380)</button>
+        <button class="btn btn-ghost" data-preset="vertical">🖥 Вертикаль (560)</button>
+        <button class="btn btn-ghost" data-preset="wide">🖥 Широкий (700)</button>
+      </div>
       <div class="row">
         <input class="input" id="overlay-url" readonly style="flex:1">
         <button id="overlay-copy" class="btn">📋 Скопировать</button>
       </div>
-      <p class="muted-sm">Размер источника при автоподгонке: любой (советуем 560×1200 или шире).
-      Без автоподгонки: ширина = <code>ширина ÷ масштаб</code>, по умолчанию 560.</p>
+      <p class="muted-sm">Размер источника при автоподгонке: любой (вертикальная сцена — 560×1200).
+      Смотрят с телефона — открой тот же адрес в браузере телефона, текст подстроится сам.</p>
     </div>
     <div class="card">
       <div class="card-title">Прогресс</div>

@@ -15,10 +15,18 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
+/* корень масштаба: ?size=1.2 меняет font-size у html — растёт всё и сразу */
+html { font-size: 19px; }
 html, body {
   margin: 0; padding: 0; background: transparent; overflow: hidden;
-  color: var(--ink); font: 19px/1.45 var(--font);
+  color: var(--ink); font: 1rem/1.45 var(--font);
 }
+
+/* шрифт на выбор (настройка «Шрифт» в пульте / ?font=) */
+body[data-font="pixel"]   { --font-title: 'Pixelify Sans', 'Courier New', monospace; --font: 'Pixelify Sans', 'Courier New', monospace; }
+body[data-font="arial"]   { --font-title: Arial, 'Segoe UI', sans-serif; --font: Arial, 'Segoe UI', sans-serif; }
+body[data-font="verdana"] { --font-title: Verdana, Geneva, sans-serif; --font: Verdana, Geneva, sans-serif; }
+body[data-font="system"]  { --font-title: system-ui, -apple-system, 'Segoe UI', sans-serif; --font: system-ui, -apple-system, 'Segoe UI', sans-serif; }
 
 .stage { width: 560px; padding: 12px; display: flex; flex-direction: column; gap: 12px; transform-origin: top left; }
 
@@ -31,42 +39,42 @@ html, body {
 }
 @keyframes card-in { from { opacity: 0; transform: translateY(-8px) scale(.97); } }
 
-.card-title { font: 24px/1.2 var(--font-title); color: var(--gold); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: baseline; }
+.card-title { font: 1.26rem/1.2 var(--font-title); color: var(--gold); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: baseline; }
 .muted { color: var(--muted); }
 
 /* босс */
 .boss-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.boss-icon { font-size: 46px; }
+.boss-icon { font-size: 2.42rem; }
 .boss-name { flex: 1; display: flex; flex-direction: column; }
-.boss-name b { font: 27px/1.15 var(--font-title); }
-.boss-timer { font-size: 17px; color: var(--muted); }
+.boss-name b { font: 1.42rem/1.15 var(--font-title); }
+.boss-timer { font-size: 0.9rem; color: var(--muted); }
 .bar { height: 20px; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; overflow: hidden; }
 .bar-fill { height: 100%; border-radius: 9px; transition: width .6s ease; }
 .bar-hp { background: linear-gradient(180deg, #FF7B6B, #C62B3F); }
 .bar-hp.bar-rage { animation: rage-bar 1s infinite; }
 @keyframes rage-bar { 50% { filter: brightness(1.5) saturate(1.4); } }
 .bar-vote-opt { background: linear-gradient(180deg, #B99CE8, #6C2BD9); }
-.boss-foot { display: flex; justify-content: space-between; font-size: 16.5px; margin-top: 6px; }
+.boss-foot { display: flex; justify-content: space-between; font-size: 0.87rem; margin-top: 6px; }
 .boss-rage { color: var(--red); font-weight: 800; animation: rage-text 1s infinite; }
 @keyframes rage-text { 50% { opacity: .45; } }
-.boss-top { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 9px; font-size: 16.5px; color: var(--muted); }
+.boss-top { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 9px; font-size: 0.87rem; color: var(--muted); }
 .boss-top b { color: var(--ink); font-weight: 600; }
 .boss-top .mvp { color: var(--gold); text-shadow: 0 0 12px rgba(232,194,106,.5); }
 
 /* голосование */
 .vote-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.vote-head b { font: 24px/1.2 var(--font-title); color: var(--gold); }
-.vote-timer { font-size: 18px; font-weight: 700; color: var(--gold); background: rgba(232,194,106,.12);
+.vote-head b { font: 1.26rem/1.2 var(--font-title); color: var(--gold); }
+.vote-timer { font-size: 0.95rem; font-weight: 700; color: var(--gold); background: rgba(232,194,106,.12);
   border-radius: 10px; padding: 3px 12px; white-space: nowrap; }
 .vote-opt { margin-top: 10px; }
-.vote-label { font-size: 18px; display: flex; justify-content: space-between; gap: 8px; }
+.vote-label { font-size: 0.95rem; display: flex; justify-content: space-between; gap: 8px; }
 .vote-pct { color: var(--gold); font-weight: 700; white-space: nowrap; }
 .vote-opt .bar { height: 13px; margin-top: 4px; }
-.vote-total { font-size: 16.5px; margin-top: 10px; }
+.vote-total { font-size: 0.87rem; margin-top: 10px; }
 
 /* ритуал призыва */
-.ritual-head { font: 24px/1.2 var(--font-title); color: var(--gold); display: flex; justify-content: space-between; }
-.ritual-note { font-size: 16px; margin-top: 7px; }
+.ritual-head { font: 1.26rem/1.2 var(--font-title); color: var(--gold); display: flex; justify-content: space-between; }
+.ritual-note { font-size: 0.84rem; margin-top: 7px; }
 .bar-ritual { background: linear-gradient(180deg, #FFB74D, #E85D04); box-shadow: 0 0 14px rgba(232, 93, 4, 0.6); }
 #ritual.hot { animation: ritual-hot 1.3s ease-in-out infinite; border-color: rgba(255, 159, 67, .85); }
 @keyframes ritual-hot {
@@ -76,26 +84,26 @@ html, body {
 
 /* баффы */
 .buffs { display: flex; gap: 8px; flex-wrap: wrap; }
-.buff { font-size: 15.5px; color: #1E1710; background: linear-gradient(180deg, #F3DFA6, var(--gold));
+.buff { font-size: 0.82rem; color: #1E1710; background: linear-gradient(180deg, #F3DFA6, var(--gold));
   border-radius: 10px; padding: 4px 13px; font-weight: 700; }
 
 /* топ героев */
-.top-count { font: 15px var(--font); color: var(--muted); font-weight: 400; }
-.top-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 18px; flex-wrap: wrap; }
-.top-row .medal { width: 26px; text-align: center; font-size: 20px; }
+.top-count { font: 0.79rem var(--font); color: var(--muted); font-weight: 400; }
+.top-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 0.95rem; flex-wrap: wrap; }
+.top-row .medal { width: 26px; text-align: center; font-size: 1.05rem; }
 .top-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 90px; }
-.top-row .down { color: var(--red); font-size: 14px; }
-.top-row .lvl { color: var(--gold); font-weight: 700; font-size: 16.5px; white-space: nowrap; }
+.top-row .down { color: var(--red); font-size: 0.74rem; }
+.top-row .lvl { color: var(--gold); font-weight: 700; font-size: 0.87rem; white-space: nowrap; }
 .hpbar { flex-basis: 100%; height: 6px; background: rgba(0,0,0,.45); border-radius: 4px; overflow: hidden; margin: 1px 0 2px 36px; }
 .hpbar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--green), #7FE3B0); border-radius: 4px; transition: width .5s ease; }
 
 /* летопись */
-.feed-item { background: rgba(0,0,0,.25); border-radius: 9px; padding: 7px 12px; font-size: 16.5px; margin-bottom: 5px; }
-.feed-kind { color: var(--gold); font-size: 13.5px; margin-right: 7px; text-transform: uppercase; letter-spacing: .5px; }
+.feed-item { background: rgba(0,0,0,.25); border-radius: 9px; padding: 7px 12px; font-size: 0.87rem; margin-bottom: 5px; }
+.feed-kind { color: var(--gold); font-size: 0.71rem; margin-right: 7px; text-transform: uppercase; letter-spacing: .5px; }
 
 /* пауза/ожидание */
-.idle { text-align: center; font: 19px var(--font-title); color: var(--muted); opacity: .8; }
-.idle .paused { color: var(--gold); font-size: 23px; }
+.idle { text-align: center; font: 1rem var(--font-title); color: var(--muted); opacity: .8; }
+.idle .paused { color: var(--gold); font-size: 1.21rem; }
 
 /* ---------------------------------------------------------------- всплывашки */
 #toasts {
@@ -109,17 +117,17 @@ html, body {
   background: rgba(12, 9, 18, 0.92);
   border: 1.5px solid var(--t-c, var(--gold));
   box-shadow: 0 10px 30px rgba(0,0,0,.55), 0 0 18px var(--t-g, rgba(232,194,106,.35));
-  animation: toast-in .45s cubic-bezier(.2, 1.4, .4, 1) both, toast-out .4s ease-in 4.8s forwards;
+  animation: toast-in .45s cubic-bezier(.2, 1.4, .4, 1) both, toast-out .4s ease-in var(--toast-life, 4.8s) forwards;
 }
-.toast-pop .t-ico { font-size: 34px; flex: none; }
+.toast-pop .t-ico { font-size: calc(1.79rem * var(--toast-scale, 1)); flex: none; }
 .toast-pop .t-body { min-width: 0; }
-.toast-pop .t-title { font: 21px/1.2 var(--font-title); color: var(--t-c, var(--gold)); }
-.toast-pop .t-text { font-size: 16.5px; color: var(--ink); opacity: .92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast-pop .t-title { font: calc(1.11rem * var(--toast-scale, 1))/1.2 var(--font-title); color: var(--t-c, var(--gold)); }
+.toast-pop .t-text { font-size: calc(0.87rem * var(--toast-scale, 1)); color: var(--ink); opacity: .92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-16px) scale(.9); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(-10px) scale(.96); } }
 
 /* у каждого события свой вход */
-.toast-pop.t-boss   { animation: t-boss .6s cubic-bezier(.2, 1.3, .3, 1) both, toast-out .4s ease-in 4.8s forwards; }
+.toast-pop.t-boss   { animation: t-boss .6s cubic-bezier(.2, 1.3, .3, 1) both, toast-out .4s ease-in var(--toast-life, 4.8s) forwards; }
 @keyframes t-boss {
   0% { opacity: 0; transform: translateX(-70px); }
   55% { opacity: 1; transform: translateX(8px); }
@@ -127,47 +135,47 @@ html, body {
   85% { transform: translateX(2px); }
   100% { transform: translateX(0); }
 }
-.toast-pop.t-kill   { animation: t-kill .5s cubic-bezier(.2, 1.6, .4, 1) both, toast-out .4s ease-in 4.8s forwards; }
+.toast-pop.t-kill   { animation: t-kill .5s cubic-bezier(.2, 1.6, .4, 1) both, toast-out .4s ease-in var(--toast-life, 4.8s) forwards; }
 @keyframes t-kill {
   0% { opacity: 0; transform: scale(.4); }
   60% { opacity: 1; transform: scale(1.14); }
   100% { transform: scale(1); }
 }
-.toast-pop.t-ritual { animation: t-ritual .55s ease-out both, toast-out .4s ease-in 4.8s forwards; }
+.toast-pop.t-ritual { animation: t-ritual .55s ease-out both, toast-out .4s ease-in var(--toast-life, 4.8s) forwards; }
 @keyframes t-ritual {
   0% { opacity: 0; transform: translateY(26px) rotate(-2.5deg); }
   60% { opacity: 1; transform: translateY(-4px) rotate(1deg); }
   100% { transform: translateY(0) rotate(0); }
 }
-.toast-pop.t-level  { animation: t-level .6s cubic-bezier(.3, 1.5, .4, 1) both, toast-out .4s ease-in 4.8s forwards; }
+.toast-pop.t-level  { animation: t-level .6s cubic-bezier(.3, 1.5, .4, 1) both, toast-out .4s ease-in var(--toast-life, 4.8s) forwards; }
 @keyframes t-level {
   0% { opacity: 0; transform: translateY(-34px); }
   50% { opacity: 1; transform: translateY(6px); }
   75% { transform: translateY(-4px); }
   100% { transform: translateY(0); }
 }
-.toast-pop.t-vote   { animation: t-vote .5s ease-out both, toast-out .4s ease-in 4.8s forwards; }
+.toast-pop.t-vote   { animation: t-vote .5s ease-out both, toast-out .4s ease-in var(--toast-life, 4.8s) forwards; }
 @keyframes t-vote {
   0% { opacity: 0; transform: translateX(64px) rotate(2deg); }
   100% { opacity: 1; transform: translateX(0) rotate(0); }
 }
-.toast-pop.t-hero   { animation: t-hero .55s ease-out both, toast-out .4s ease-in 4.8s forwards; }
+.toast-pop.t-hero   { animation: t-hero .55s ease-out both, toast-out .4s ease-in var(--toast-life, 4.8s) forwards; }
 @keyframes t-hero {
   0% { opacity: 0; transform: perspective(500px) rotateX(75deg); }
   100% { opacity: 1; transform: perspective(500px) rotateX(0); }
 }
-.toast-pop.t-shop   { animation: t-shop .5s cubic-bezier(.2, 1.4, .4, 1) both, toast-out .4s ease-in 4.8s forwards; }
+.toast-pop.t-shop   { animation: t-shop .5s cubic-bezier(.2, 1.4, .4, 1) both, toast-out .4s ease-in var(--toast-life, 4.8s) forwards; }
 @keyframes t-shop {
   0% { opacity: 0; transform: scale(.5) rotate(-5deg); }
   65% { opacity: 1; transform: scale(1.06) rotate(1.5deg); }
   100% { transform: scale(1) rotate(0); }
 }
-.toast-pop.t-duel   { animation: t-duel .5s ease-out both, toast-out .4s ease-in 4.8s forwards; }
+.toast-pop.t-duel   { animation: t-duel .5s ease-out both, toast-out .4s ease-in var(--toast-life, 4.8s) forwards; }
 @keyframes t-duel {
   0% { opacity: 0; transform: translate(-44px, 26px) rotate(4deg); }
   100% { opacity: 1; transform: translate(0, 0) rotate(0); }
 }
-.toast-pop.t-donation { animation: t-donation .55s cubic-bezier(.3, 1.5, .5, 1) both, toast-out .4s ease-in 4.8s forwards; }
+.toast-pop.t-donation { animation: t-donation .55s cubic-bezier(.3, 1.5, .5, 1) both, toast-out .4s ease-in var(--toast-life, 4.8s) forwards; }
 @keyframes t-donation {
   0% { opacity: 0; transform: translateY(-44px); }
   45% { opacity: 1; transform: translateY(8px); }
@@ -211,5 +219,5 @@ html, body {
   position: fixed; right: 12px; top: 12px; z-index: 110;
   border-radius: 999px; border: 1px solid rgba(232,194,106,.5); cursor: pointer;
   background: rgba(12, 9, 18, 0.9); color: var(--gold);
-  font: 700 16px var(--font); padding: 9px 18px;
+  font: 700 0.84rem var(--font); padding: 9px 18px;
 }
