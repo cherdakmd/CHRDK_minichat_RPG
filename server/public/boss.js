@@ -157,6 +157,7 @@ function render(v, evs) {
 			: esc(b.icon);
 		bar.style.setProperty('--aura', b.aura || '#C62B3F'); // аура босса на шкале
 		$('bb-name').textContent = b.name;
+		$('bb-rare').hidden = !b.rare; // 💎 редкий босс
 		var pct = Math.max(0, Math.min(1, b.pct)) * 100;
 		$('bb-fill').style.width = pct + '%';
 		$('bb-ghost').style.width = pct + '%';
