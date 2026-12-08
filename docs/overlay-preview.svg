@@ -1,0 +1,257 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1180" viewBox="0 0 1560 1180">
+<defs>
+<linearGradient id="hpr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7B6B"/><stop offset="1" stop-color="#C62B3F"/></linearGradient>
+<linearGradient id="hpg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#46C37B"/><stop offset="1" stop-color="#7FE3B0"/></linearGradient>
+<linearGradient id="rit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFB74D"/><stop offset="1" stop-color="#E85D04"/></linearGradient>
+<linearGradient id="hpwi" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#A8E8FF"/><stop offset="1" stop-color="#4E86B8"/></linearGradient>
+<radialGradient id="vign" cx="0.5" cy="0.35" r="0.9"><stop offset="0" stop-color="#241C33"/><stop offset="1" stop-color="#120E1B"/></radialGradient>
+</defs>
+<rect width="1560" height="1180" fill="url(#vign)"/>
+<rect x="1347" y="278" width="9" height="15" rx="2" fill="#FF6B9D" opacity="0.85" transform="rotate(14 1347 278)"/>
+<rect x="1452" y="287" width="6" height="12" rx="2" fill="#FFD34D" opacity="0.85" transform="rotate(80 1452 287)"/>
+<rect x="1099" y="201" width="6" height="12" rx="2" fill="#FF6B9D" opacity="0.85" transform="rotate(52 1099 201)"/>
+<rect x="1323" y="74" width="6" height="12" rx="2" fill="#4AD07E" opacity="0.85" transform="rotate(93 1323 74)"/>
+<rect x="1489" y="284" width="6" height="12" rx="2" fill="#FFD34D" opacity="0.85" transform="rotate(71 1489 284)"/>
+<rect x="1344" y="195" width="6" height="12" rx="2" fill="#FFD34D" opacity="0.85" transform="rotate(107 1344 195)"/>
+<rect x="1420" y="339" width="6" height="12" rx="2" fill="#FF9F43" opacity="0.85" transform="rotate(148 1420 339)"/>
+<rect x="1196" y="126" width="9" height="15" rx="2" fill="#FF9F43" opacity="0.85" transform="rotate(93 1196 126)"/>
+<rect x="1501" y="263" width="10" height="16" rx="2" fill="#5AA9FF" opacity="0.85" transform="rotate(152 1501 263)"/>
+<rect x="1054" y="186" width="10" height="16" rx="2" fill="#4AD07E" opacity="0.85" transform="rotate(33 1054 186)"/>
+<rect x="1205" y="299" width="8" height="14" rx="2" fill="#FF6B9D" opacity="0.85" transform="rotate(347 1205 299)"/>
+<rect x="1388" y="88" width="7" height="13" rx="2" fill="#4AD07E" opacity="0.85" transform="rotate(246 1388 88)"/>
+<rect x="1382" y="122" width="7" height="13" rx="2" fill="#FF9F43" opacity="0.85" transform="rotate(29 1382 122)"/>
+<rect x="1169" y="333" width="10" height="16" rx="2" fill="#4AD07E" opacity="0.85" transform="rotate(206 1169 333)"/>
+<rect x="1053" y="291" width="7" height="13" rx="2" fill="#FF6B9D" opacity="0.85" transform="rotate(4 1053 291)"/>
+<rect x="1264" y="268" width="8" height="14" rx="2" fill="#FF9F43" opacity="0.85" transform="rotate(60 1264 268)"/>
+<rect x="1411" y="330" width="10" height="16" rx="2" fill="#4AD07E" opacity="0.85" transform="rotate(262 1411 330)"/>
+<rect x="1216" y="217" width="9" height="15" rx="2" fill="#FFD34D" opacity="0.85" transform="rotate(301 1216 217)"/>
+<rect x="1408" y="293" width="9" height="15" rx="2" fill="#FFD34D" opacity="0.85" transform="rotate(221 1408 293)"/>
+<rect x="1504" y="96" width="7" height="13" rx="2" fill="#FF6B9D" opacity="0.85" transform="rotate(185 1504 96)"/>
+<rect x="1490" y="165" width="10" height="16" rx="2" fill="#FF6B9D" opacity="0.85" transform="rotate(47 1490 165)"/>
+<rect x="1196" y="159" width="6" height="12" rx="2" fill="#FFD34D" opacity="0.85" transform="rotate(320 1196 159)"/>
+<rect x="1116" y="263" width="10" height="16" rx="2" fill="#FF9F43" opacity="0.85" transform="rotate(24 1116 263)"/>
+<rect x="1083" y="238" width="10" height="16" rx="2" fill="#FFD34D" opacity="0.85" transform="rotate(121 1083 238)"/>
+<text x="1410" y="267" font-size="11" fill="#D6F1FF" opacity="0.56">❄</text>
+<text x="1113" y="622" font-size="13" fill="#D6F1FF" opacity="0.62">❄</text>
+<text x="1207" y="190" font-size="15" fill="#D6F1FF" opacity="0.53">❄</text>
+<text x="1106" y="576" font-size="11" fill="#D6F1FF" opacity="0.37">❄</text>
+<text x="1226" y="107" font-size="12" fill="#D6F1FF" opacity="0.36">❄</text>
+<text x="1501" y="421" font-size="10" fill="#D6F1FF" opacity="0.51">❄</text>
+<text x="1520" y="460" font-size="11" fill="#D6F1FF" opacity="0.41">❄</text>
+<text x="1275" y="579" font-size="10" fill="#D6F1FF" opacity="0.63">❄</text>
+<text x="1306" y="174" font-size="15" fill="#D6F1FF" opacity="0.65">❄</text>
+<text x="1130" y="349" font-size="12" fill="#D6F1FF" opacity="0.52">❄</text>
+<text x="1291" y="109" font-size="14" fill="#D6F1FF" opacity="0.44">❄</text>
+<text x="1334" y="93" font-size="11" fill="#D6F1FF" opacity="0.52">❄</text>
+<text x="1374" y="542" font-size="11" fill="#D6F1FF" opacity="0.69">❄</text>
+<text x="1398" y="610" font-size="11" fill="#D6F1FF" opacity="0.37">❄</text>
+<text x="1466" y="340" font-size="14" fill="#D6F1FF" opacity="0.43">❄</text>
+<text x="1177" y="236" font-size="12" fill="#D6F1FF" opacity="0.57">❄</text>
+<text x="1218" y="227" font-size="11" fill="#D6F1FF" opacity="0.68">❄</text>
+<text x="1244" y="591" font-size="10" fill="#D6F1FF" opacity="0.65">❄</text>
+<text x="1265" y="278" font-size="11" fill="#D6F1FF" opacity="0.36">❄</text>
+<text x="1530" y="185" font-size="11" fill="#D6F1FF" opacity="0.64">❄</text>
+<text x="1181" y="118" font-size="13" fill="#D6F1FF" opacity="0.47">❄</text>
+<text x="1348" y="598" font-size="12" fill="#D6F1FF" opacity="0.67">❄</text>
+<text x="1191" y="384" font-size="14" fill="#D6F1FF" opacity="0.41">❄</text>
+<text x="1538" y="184" font-size="13" fill="#D6F1FF" opacity="0.55">❄</text>
+<text x="1130" y="499" font-size="10" fill="#D6F1FF" opacity="0.59">❄</text>
+<text x="1533" y="623" font-size="10" fill="#D6F1FF" opacity="0.66">❄</text>
+<text x="1095" y="616" font-size="12" fill="#D6F1FF" opacity="0.52">❄</text>
+<text x="1248" y="271" font-size="13" fill="#D6F1FF" opacity="0.33">❄</text>
+<text x="1142" y="476" font-size="11" fill="#D6F1FF" opacity="0.44">❄</text>
+<text x="1516" y="553" font-size="14" fill="#D6F1FF" opacity="0.58">❄</text>
+<text x="780" y="44" font-family="Kurale, Georgia, serif" font-size="27" font-weight="700" fill="#E8C26A" text-anchor="middle">⚔ Chat RPG v1.6.0-rc2 — оверлей: модульный и настраиваемый</text>
+<text x="780" y="72" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#B8AE9A" text-anchor="middle">один и тот же адрес в пульте → разный вид: шрифт, размер, блоки, тема</text>
+<rect x="20" y="76" width="560" height="24" rx="6" fill="#E8C26A" fill-opacity="0.12"/>
+<text x="30" y="93" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#E8C26A" text-anchor="start">🖥 Вертикаль 560 × 1200 — по умолчанию (fit=1)</text>
+<rect x="26" y="104" width="548" height="66" rx="14" fill="#0C0912" fill-opacity="0.92" stroke="#4AD07E" stroke-width="1.5"/>
+<rect x="26" y="104" width="548" height="66" rx="14" fill="none" stroke="#4AD07E" opacity="0.3" stroke-width="7"/>
+<text x="42" y="149.24" font-size="34">💸</text>
+<text x="88" y="135" font-family="Kurale, Georgia, serif" font-size="21" font-weight="700" fill="#4AD07E" text-anchor="start">💸 Меценат</text>
+<text x="88" y="156" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#F4ECDD" text-anchor="start">50 на счёт героев чата · +50 💎</text>
+<rect x="26" y="178" width="548" height="66" rx="14" fill="#0C0912" fill-opacity="0.92" stroke="#FF5A5F" stroke-width="1.5"/>
+<rect x="26" y="178" width="548" height="66" rx="14" fill="none" stroke="#FF5A5F" opacity="0.3" stroke-width="7"/>
+<text x="42" y="223.24" font-size="34">⚔</text>
+<text x="88" y="209" font-family="Kurale, Georgia, serif" font-size="21" font-weight="700" fill="#FF5A5F" text-anchor="start">⚔ Король гоблинов</text>
+<text x="88" y="230" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#F4ECDD" text-anchor="start">РЕЙД! весь чат в бой: !удар · ❤ 323</text>
+<rect x="20" y="262" width="560" height="158" rx="16" fill="#14101C" fill-opacity="0.86" stroke="#E8C26A" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="20" y="262" width="560" height="79.0" rx="16" fill="#FFFFFF" fill-opacity="0.05"/>
+<rect x="20" y="262" width="560" height="158" rx="16" fill="none" stroke="#FF5A5F" stroke-width="3" opacity="0.7"/>
+<text x="38" y="318" font-size="46">👺</text>
+<text x="102" y="300" font-family="Kurale, Georgia, serif" font-size="27" font-weight="700" fill="#F4ECDD" text-anchor="start">Король гоблинов</text>
+<text x="102" y="324" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#C9BFA9" text-anchor="start">⏳ 2:41</text>
+<rect x="38" y="336" width="524" height="20" rx="10.0" fill="#000000" fill-opacity="0.5" stroke="#FFFFFF" stroke-opacity="0.14"/>
+<clipPath id="chpr336"><rect x="39" y="337" width="93" height="18" rx="9.0"/></clipPath>
+<rect x="39" y="337" width="93" height="18" fill="url(#hpr)" clip-path="url(#chpr336)"/>
+<rect x="39" y="337" width="93" height="9.0" fill="#FFFFFF" fill-opacity="0.18" clip-path="url(#chpr336)"/>
+<rect x="38" y="336" width="524" height="20" rx="10.0" fill="none" stroke="#FF5A5F" stroke-width="2" opacity="0.8"/>
+<text x="38" y="376" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="400" fill="#C9BFA9" text-anchor="start">❤ 58 / 323</text>
+<text x="562" y="376" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="800" fill="#FF5A5F" text-anchor="end">🔥 БОСС В ЯРОСТИ!</text>
+<text x="38" y="404" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#E8C26A" text-anchor="start">👑 1. Аня — 812</text>
+<text x="250" y="404" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="400" fill="#C9BFA9" text-anchor="start">2. Ded_INSIDE — 604</text>
+<text x="460" y="404" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="400" fill="#C9BFA9" text-anchor="start">3. Мария — 389</text>
+<rect x="20" y="432" width="560" height="96" rx="16" fill="#14101C" fill-opacity="0.86" stroke="#FF9F43" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="20" y="432" width="560" height="48.0" rx="16" fill="#FFFFFF" fill-opacity="0.05"/>
+<rect x="20" y="432" width="560" height="96" rx="16" fill="none" stroke="#E85D04" stroke-width="3" opacity="0.7"/>
+<text x="38" y="464" font-family="Kurale, Georgia, serif" font-size="24" font-weight="700" fill="#E8C26A" text-anchor="start">🔥 Ритуал призыва</text>
+<text x="562" y="464" font-family="Kurale, Georgia, serif" font-size="24" font-weight="700" fill="#E8C26A" text-anchor="end">9 / 12</text>
+<rect x="38" y="476" width="524" height="20" rx="10.0" fill="#000000" fill-opacity="0.5" stroke="#FFFFFF" stroke-opacity="0.14"/>
+<clipPath id="crit476"><rect x="39" y="477" width="391" height="18" rx="9.0"/></clipPath>
+<rect x="39" y="477" width="391" height="18" fill="url(#rit)" clip-path="url(#crit476)"/>
+<rect x="39" y="477" width="391" height="9.0" fill="#FFFFFF" fill-opacity="0.18" clip-path="url(#crit476)"/>
+<rect x="38" y="476" width="524" height="20" rx="10.0" fill="none" stroke="#E85D04" stroke-width="2" opacity="0.8"/>
+<text x="38" y="516" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#C9BFA9" text-anchor="start">чат зовёт босса — команда !зов</text>
+<rect x="20" y="540" width="560" height="270" rx="16" fill="#14101C" fill-opacity="0.86" stroke="#E8C26A" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="20" y="540" width="560" height="135.0" rx="16" fill="#FFFFFF" fill-opacity="0.05"/>
+<text x="38" y="572" font-family="Kurale, Georgia, serif" font-size="24" font-weight="700" fill="#E8C26A" text-anchor="start">🏆 Герои чата</text>
+<text x="562" y="570" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#C9BFA9" text-anchor="start">⚔ героев: 16 · в строю: 13</text>
+<text x="40" y="606" font-size="20">🥇</text>
+<text x="72" y="606" font-size="19">⚔</text>
+<text x="104" y="606" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#F4ECDD" text-anchor="start">Аня</text>
+<text x="562" y="606" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#E8C26A" text-anchor="end">12 ур · 850💰</text>
+<rect x="56" y="614" width="506" height="6" rx="3" fill="#000000" fill-opacity="0.45"/>
+<rect x="56" y="614" width="465" height="6" rx="3" fill="url(#hpg)"/>
+<text x="40" y="652" font-size="20">🥈</text>
+<text x="72" y="652" font-size="19">✨</text>
+<text x="104" y="652" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#F4ECDD" text-anchor="start">Ded_INSIDE</text>
+<text x="562" y="652" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#E8C26A" text-anchor="end">10 ур · 640💰</text>
+<rect x="56" y="660" width="506" height="6" rx="3" fill="#000000" fill-opacity="0.45"/>
+<rect x="56" y="660" width="506" height="6" rx="3" fill="url(#hpg)"/>
+<text x="40" y="698" font-size="20">🥉</text>
+<text x="72" y="698" font-size="19">🏹</text>
+<text x="104" y="698" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#F4ECDD" text-anchor="start">Мария</text>
+<text x="562" y="698" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#E8C26A" text-anchor="end">9 ур · 512💰</text>
+<rect x="56" y="706" width="506" height="6" rx="3" fill="#000000" fill-opacity="0.45"/>
+<rect x="56" y="706" width="323" height="6" rx="3" fill="url(#hpg)"/>
+<text x="40" y="744" font-size="20">4.</text>
+<text x="72" y="744" font-size="19">✨</text>
+<text x="104" y="744" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#F4ECDD" text-anchor="start">Нокт</text>
+<text x="250" y="744" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#E5484D" text-anchor="start">✖ без сознания</text>
+<text x="562" y="744" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#E8C26A" text-anchor="end">8 ур · 430💰</text>
+<rect x="56" y="752" width="506" height="6" rx="3" fill="#000000" fill-opacity="0.45"/>
+<text x="40" y="790" font-size="20">5.</text>
+<text x="72" y="790" font-size="19">🛡</text>
+<text x="104" y="790" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#F4ECDD" text-anchor="start">Delor</text>
+<text x="562" y="790" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#E8C26A" text-anchor="end">7 ур · 388💰</text>
+<rect x="56" y="798" width="506" height="6" rx="3" fill="#000000" fill-opacity="0.45"/>
+<rect x="56" y="798" width="409" height="6" rx="3" fill="url(#hpg)"/>
+<rect x="20" y="822" width="560" height="204" rx="16" fill="#14101C" fill-opacity="0.86" stroke="#E8C26A" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="20" y="822" width="560" height="102.0" rx="16" fill="#FFFFFF" fill-opacity="0.05"/>
+<text x="38" y="854" font-family="Kurale, Georgia, serif" font-size="24" font-weight="700" fill="#E8C26A" text-anchor="start">📜 Летопись</text>
+<rect x="32" y="872" width="536" height="36" rx="9" fill="#000000" fill-opacity="0.25"/>
+<text x="44" y="896" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#E8C26A" text-anchor="start" letter-spacing="0.5">QUEST</text>
+<text x="124" y="896" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="400" fill="#F4ECDD" text-anchor="start">Аня победила Пещерного паука</text>
+<rect x="32" y="913" width="536" height="36" rx="9" fill="#000000" fill-opacity="0.25"/>
+<text x="44" y="937" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#E8C26A" text-anchor="start" letter-spacing="0.5">BOSS</text>
+<text x="124" y="937" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="400" fill="#F4ECDD" text-anchor="start">Босс «Король-Бессмертный» повержен!</text>
+<rect x="32" y="954" width="536" height="36" rx="9" fill="#000000" fill-opacity="0.25"/>
+<text x="44" y="978" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#E8C26A" text-anchor="start" letter-spacing="0.5">INFO</text>
+<text x="124" y="978" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="400" fill="#F4ECDD" text-anchor="start">Из горящих руин возвращаются двое</text>
+<rect x="32" y="995" width="536" height="36" rx="9" fill="#000000" fill-opacity="0.25"/>
+<text x="44" y="1019" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#E8C26A" text-anchor="start" letter-spacing="0.5">QUEST</text>
+<text x="124" y="1019" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="400" fill="#F4ECDD" text-anchor="start">Мария нашла 12 золотых</text>
+<text x="300" y="1052" font-family="Kurale, Georgia, serif" font-size="19" font-weight="400" fill="#C9BFA9" text-anchor="middle">рейд через 5:12 · событие через 3:02</text>
+<rect x="620" y="76" width="380" height="24" rx="6" fill="#5AA9FF" fill-opacity="0.14"/>
+<text x="630" y="93" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#5AA9FF" text-anchor="start">📱 Телефон 380 · Verdana · size 1.2 · tsize 1.3</text>
+<rect x="624" y="104" width="372" height="85" rx="14" fill="#0C0912" fill-opacity="0.92" stroke="#4AD07E" stroke-width="1.5"/>
+<rect x="624" y="104" width="372" height="85" rx="14" fill="none" stroke="#4AD07E" opacity="0.3" stroke-width="7"/>
+<text x="640" y="162.34" font-size="44">💸</text>
+<text x="696" y="141" font-family="Kurale, Georgia, serif" font-size="27" font-weight="700" fill="#4AD07E" text-anchor="start">💸 Меценат</text>
+<text x="696" y="167" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" fill="#F4ECDD" text-anchor="start">+50 💎 за донат</text>
+<rect x="620" y="203" width="380" height="176" rx="16" fill="#14101C" fill-opacity="0.86" stroke="#E8C26A" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="620" y="203" width="380" height="88.0" rx="16" fill="#FFFFFF" fill-opacity="0.05"/>
+<text x="636" y="259" font-size="44">👺</text>
+<text x="694" y="239" font-family="Verdana, Geneva, sans-serif" font-size="30" font-weight="700" fill="#F4ECDD" text-anchor="start">Гоблин-шаман</text>
+<text x="694" y="267" font-family="Verdana, Geneva, sans-serif" font-size="19" font-weight="400" fill="#C9BFA9" text-anchor="start">⏳ 2:41</text>
+<rect x="636" y="283" width="348" height="22" rx="11.0" fill="#000000" fill-opacity="0.5" stroke="#FFFFFF" stroke-opacity="0.14"/>
+<clipPath id="chpr283"><rect x="637" y="284" width="155" height="20" rx="10.0"/></clipPath>
+<rect x="637" y="284" width="155" height="20" fill="url(#hpr)" clip-path="url(#chpr283)"/>
+<rect x="637" y="284" width="155" height="10.0" fill="#FFFFFF" fill-opacity="0.18" clip-path="url(#chpr283)"/>
+<text x="636" y="325" font-family="Verdana, Geneva, sans-serif" font-size="19" font-weight="400" fill="#C9BFA9" text-anchor="start">❤ 145 / 323</text>
+<text x="984" y="325" font-family="Verdana, Geneva, sans-serif" font-size="19" font-weight="400" fill="#C9BFA9" text-anchor="end">⚔ 6</text>
+<text x="636" y="359" font-family="Verdana, Geneva, sans-serif" font-size="19" font-weight="700" fill="#E8C26A" text-anchor="start">👑 Аня — 812</text>
+<rect x="620" y="393" width="380" height="202" rx="16" fill="#14101C" fill-opacity="0.86" stroke="#E8C26A" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="620" y="393" width="380" height="101.0" rx="16" fill="#FFFFFF" fill-opacity="0.05"/>
+<text x="636" y="429" font-family="Verdana, Geneva, sans-serif" font-size="28" font-weight="700" fill="#E8C26A" text-anchor="start">🏆 Герои</text>
+<text x="638" y="469" font-size="22">🥇</text>
+<text x="672" y="469" font-size="21">⚔</text>
+<text x="706" y="469" font-family="Verdana, Geneva, sans-serif" font-size="21" font-weight="600" fill="#F4ECDD" text-anchor="start">Аня</text>
+<text x="984" y="469" font-family="Verdana, Geneva, sans-serif" font-size="19" font-weight="700" fill="#E8C26A" text-anchor="end">12 ур · 850💰</text>
+<rect x="662" y="477" width="322" height="6" rx="3" fill="#000000" fill-opacity="0.45"/>
+<rect x="662" y="477" width="296" height="6" rx="3" fill="url(#hpg)"/>
+<text x="638" y="521" font-size="22">🥈</text>
+<text x="672" y="521" font-size="21">✨</text>
+<text x="706" y="521" font-family="Verdana, Geneva, sans-serif" font-size="21" font-weight="600" fill="#F4ECDD" text-anchor="start">Ded_INSIDE</text>
+<text x="984" y="521" font-family="Verdana, Geneva, sans-serif" font-size="19" font-weight="700" fill="#E8C26A" text-anchor="end">10 ур · 640💰</text>
+<rect x="662" y="529" width="322" height="6" rx="3" fill="#000000" fill-opacity="0.45"/>
+<rect x="662" y="529" width="322" height="6" rx="3" fill="url(#hpg)"/>
+<text x="638" y="573" font-size="22">🥉</text>
+<text x="672" y="573" font-size="21">🏹</text>
+<text x="706" y="573" font-family="Verdana, Geneva, sans-serif" font-size="21" font-weight="600" fill="#F4ECDD" text-anchor="start">Мария</text>
+<text x="984" y="573" font-family="Verdana, Geneva, sans-serif" font-size="19" font-weight="700" fill="#E8C26A" text-anchor="end">9 ур · 512💰</text>
+<rect x="662" y="581" width="322" height="6" rx="3" fill="#000000" fill-opacity="0.45"/>
+<rect x="662" y="581" width="206" height="6" rx="3" fill="url(#hpg)"/>
+<rect x="620" y="609" width="380" height="138" rx="16" fill="#14101C" fill-opacity="0.86" stroke="#E8C26A" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="620" y="609" width="380" height="69.0" rx="16" fill="#FFFFFF" fill-opacity="0.05"/>
+<text x="636" y="645" font-family="Verdana, Geneva, sans-serif" font-size="28" font-weight="700" fill="#E8C26A" text-anchor="start">📜 Летопись</text>
+<rect x="632" y="667" width="356" height="40" rx="9" fill="#000000" fill-opacity="0.25"/>
+<text x="644" y="693" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#E8C26A" text-anchor="start" letter-spacing="0.5">BOSS</text>
+<text x="718" y="693" font-family="Verdana, Geneva, sans-serif" font-size="19" font-weight="400" fill="#F4ECDD" text-anchor="start">Босс повержен! MVP: NightOwl</text>
+<rect x="632" y="713" width="356" height="40" rx="9" fill="#000000" fill-opacity="0.25"/>
+<text x="644" y="739" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#E8C26A" text-anchor="start" letter-spacing="0.5">QUEST</text>
+<text x="718" y="739" font-family="Verdana, Geneva, sans-serif" font-size="19" font-weight="400" fill="#F4ECDD" text-anchor="start">Мария нашла 12 золотых</text>
+<text x="810" y="781" font-family="Verdana, Geneva, sans-serif" font-size="19" font-weight="400" fill="#C9BFA9" text-anchor="middle">таймеры можно скрыть галкой</text>
+<rect x="1040" y="76" width="500" height="24" rx="6" fill="#8FD3FF" fill-opacity="0.16"/>
+<text x="1050" y="93" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#8FD3FF" text-anchor="start">❄ Зима (winter) · снег + конфетти · ?theme=winter</text>
+<rect x="1044" y="164" width="492" height="66" rx="14" fill="#0C0912" fill-opacity="0.92" stroke="#4AD07E" stroke-width="1.5"/>
+<rect x="1044" y="164" width="492" height="66" rx="14" fill="none" stroke="#4AD07E" opacity="0.3" stroke-width="7"/>
+<text x="1060" y="209.24" font-size="34">🎉</text>
+<text x="1106" y="195" font-family="Kurale, Georgia, serif" font-size="21" font-weight="700" fill="#4AD07E" text-anchor="start">🎉 Аня</text>
+<text x="1106" y="216" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#F4ECDD" text-anchor="start">Достиг 12-го уровня!</text>
+<rect x="1040" y="244" width="500" height="100" rx="16" fill="#0D1526" fill-opacity="0.88" stroke="#8FD3FF" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="1040" y="244" width="500" height="50.0" rx="16" fill="#FFFFFF" fill-opacity="0.05"/>
+<rect x="1040" y="244" width="500" height="100" rx="16" fill="none" stroke="#A8E8FF" stroke-width="3" opacity="0.7"/>
+<text x="1056" y="278" font-family="Kurale, Georgia, serif" font-size="24" font-weight="700" fill="#8FD3FF" text-anchor="start">🔥 Ритуал призыва</text>
+<text x="1524" y="278" font-family="Kurale, Georgia, serif" font-size="24" font-weight="700" fill="#8FD3FF" text-anchor="end">11 / 12</text>
+<rect x="1056" y="290" width="468" height="20" rx="10.0" fill="#000000" fill-opacity="0.5" stroke="#FFFFFF" stroke-opacity="0.14"/>
+<clipPath id="chpwi290"><rect x="1057" y="291" width="428" height="18" rx="9.0"/></clipPath>
+<rect x="1057" y="291" width="428" height="18" fill="url(#hpwi)" clip-path="url(#chpwi290)"/>
+<rect x="1057" y="291" width="428" height="9.0" fill="#FFFFFF" fill-opacity="0.18" clip-path="url(#chpwi290)"/>
+<rect x="1056" y="290" width="468" height="20" rx="10.0" fill="none" stroke="#A8E8FF" stroke-width="2" opacity="0.8"/>
+<text x="1056" y="332" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#9FB9D8" text-anchor="start">ещё один взнос !зов — и босс здесь</text>
+<rect x="1040" y="356" width="500" height="150" rx="16" fill="#0D1526" fill-opacity="0.88" stroke="#8FD3FF" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="1040" y="356" width="500" height="75.0" rx="16" fill="#FFFFFF" fill-opacity="0.05"/>
+<text x="1056" y="410" font-size="44">🐲</text>
+<text x="1116" y="394" font-family="Kurale, Georgia, serif" font-size="26" font-weight="700" fill="#EAF4FF" text-anchor="start">Ледяной дракон</text>
+<text x="1116" y="418" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#9FB9D8" text-anchor="start">⏳ 3:07</text>
+<rect x="1056" y="434" width="468" height="20" rx="10.0" fill="#000000" fill-opacity="0.5" stroke="#FFFFFF" stroke-opacity="0.14"/>
+<clipPath id="chpwi434"><rect x="1057" y="435" width="284" height="18" rx="9.0"/></clipPath>
+<rect x="1057" y="435" width="284" height="18" fill="url(#hpwi)" clip-path="url(#chpwi434)"/>
+<rect x="1057" y="435" width="284" height="9.0" fill="#FFFFFF" fill-opacity="0.18" clip-path="url(#chpwi434)"/>
+<text x="1056" y="472" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="400" fill="#9FB9D8" text-anchor="start">❤ 197 / 323</text>
+<text x="1524" y="472" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="400" fill="#9FB9D8" text-anchor="end">⚔ 9</text>
+<text x="1056" y="496" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#8FD3FF" text-anchor="start">👑 1. Аня — 812</text>
+<rect x="1040" y="518" width="500" height="178" rx="16" fill="#0D1526" fill-opacity="0.88" stroke="#8FD3FF" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="1040" y="518" width="500" height="89.0" rx="16" fill="#FFFFFF" fill-opacity="0.05"/>
+<text x="1056" y="550" font-family="Kurale, Georgia, serif" font-size="24" font-weight="700" fill="#8FD3FF" text-anchor="start">🏆 Герои чата</text>
+<text x="1058" y="586" font-size="20">🥇</text>
+<text x="1090" y="586" font-size="19">⚔</text>
+<text x="1122" y="586" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#EAF4FF" text-anchor="start">Аня</text>
+<text x="1524" y="586" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#8FD3FF" text-anchor="end">12 ур</text>
+<rect x="1074" y="594" width="450" height="6" rx="3" fill="#000000" fill-opacity="0.45"/>
+<rect x="1074" y="594" width="414" height="6" rx="3" fill="url(#hpwi)"/>
+<text x="1058" y="632" font-size="20">🥈</text>
+<text x="1090" y="632" font-size="19">✨</text>
+<text x="1122" y="632" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#EAF4FF" text-anchor="start">Ded_INSIDE</text>
+<text x="1524" y="632" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#8FD3FF" text-anchor="end">10 ур</text>
+<rect x="1074" y="640" width="450" height="6" rx="3" fill="#000000" fill-opacity="0.45"/>
+<rect x="1074" y="640" width="450" height="6" rx="3" fill="url(#hpwi)"/>
+<text x="1058" y="678" font-size="20">🥉</text>
+<text x="1090" y="678" font-size="19">🏹</text>
+<text x="1122" y="678" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#EAF4FF" text-anchor="start">Мария</text>
+<text x="1524" y="678" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16.5" font-weight="700" fill="#8FD3FF" text-anchor="end">9 ур</text>
+<rect x="1074" y="686" width="450" height="6" rx="3" fill="#000000" fill-opacity="0.45"/>
+<rect x="1074" y="686" width="288" height="6" rx="3" fill="url(#hpwi)"/>
+<text x="1290.0" y="724" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#9FB9D8" text-anchor="middle">снег идёт поверх карточек — как в #fx</text>
+</svg>
