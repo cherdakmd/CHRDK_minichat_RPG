@@ -223,3 +223,7 @@ code { background: rgba(232,194,106,.12); border-radius: 4px; padding: 1px 5px; 
   padding: 10px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.5);
 }
 .ver-chip { font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
+
+/* кто писал / куда бот отвечал */
+.diag-io { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.diag-io .diag-chip { margin-left: 6px; }
