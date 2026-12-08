@@ -921,6 +921,7 @@
 
 		function spawnBoss(bossId, reason) {
 			if (S.boss) return false;
+			S.victory = null; // прошлая карточка победы уходит
 			var act = activeHeroes();
 			var avg = act.length ? act.reduce(function (s, h) { return s + h.level; }, 0) / act.length : 1;
 			var base = null;
@@ -933,6 +934,7 @@
 			var t = now();
 			S.boss = {
 				id: base.id, name: base.name, icon: base.icon, intro: base.intro,
+				rageLine: base.rage || '', deathLine: base.death || '',
 				hp: maxHpB, maxHp: maxHpB, atk: Math.round(base.atk * 0.7 + avg * 2),
 				startedAt: t, endsAt: t + cfg.bossDuration * 1000,
 				nextAttackAt: t + cfg.bossAttackEvery * 1000,
@@ -953,6 +955,16 @@
 			if (!b || dmg <= 0) return;
 			dmg = Math.round(dmg);
 			b.hp -= dmg;
+			var pctHp = Math.max(0, b.hp) / b.maxHp;
+			if (b.hp > 0 && !b.raged && pctHp <= 0.25) { // ярость: босс кричит
+				b.raged = true;
+				b.quote = { text: b.rageLine || 'РААААВ!', ts: now() };
+				log('boss', '🗯 ' + b.name + ': «' + b.quote.text + '»');
+			} else if (b.hp > 0 && !b.dying && pctHp <= 0.10) { // предсмертная реплика
+				b.dying = true;
+				b.quote = { text: b.deathLine || 'Это… не конец…', ts: now() };
+				log('boss', '🗯 ' + b.name + ': «' + b.quote.text + '»');
+			}
 			var rec = b.damage[key] || (b.damage[key] = { name: name, dmg: 0, heal: 0 });
 			rec.dmg += dmg;
 			rec.name = name;
@@ -1124,6 +1136,10 @@
 					'Добил — ' + b.lastHitter + '. Награда разделена между ' + n + ' ' + plural(n, 'героем', 'героями', 'героями') + '!');
 				live('Босс побеждён: ' + b.name, all.length ? 'MVP: ' + all[0].name + ' · героев в рейде: ' + all.length : 'Победа!');
 				log('boss', '🏆 Победа над боссом «' + b.name + '»! MVP: ' + (all[0] ? all[0].name : '—'));
+				S.victory = { // карточка победы для оверлея: держится 10 с на клиенте
+					id: b.id, name: b.name, icon: b.icon, mvp: all[0] ? all[0].name : '', ts: now(),
+					top: all.slice(0, 3).map(function (x) { return { name: x.name, dmg: x.dmg, heal: x.heal }; }),
+				};
 				eventEmit('boss_kill', '🏆 Босс повержен!', b.icon + ' ' + b.name + (all.length ? ' · MVP: ' + all[0].name : ''));
 			} else {
 				all.forEach(function (x) {
@@ -1482,8 +1498,9 @@
 				stats: S.stats,
 				boss: b ? {
 					id: b.id, name: b.name, icon: b.icon, intro: b.intro, hp: Math.max(0, b.hp), maxHp: b.maxHp,
-					pct: Math.max(0, b.hp) / b.maxHp, left: Math.max(0, (b.endsAt - t) / 1000),
-					top: bossTop(3), hits: b.hits.slice(0, 8), fighters: Object.keys(b.damage).length,
+				pct: Math.max(0, b.hp) / b.maxHp, left: Math.max(0, (b.endsAt - t) / 1000),
+				top: bossTop(3), hits: b.hits.slice(0, 8), fighters: Object.keys(b.damage).length,
+				quote: b.quote || null, raged: !!b.raged,
 				} : null,
 				vote: v ? {
 					title: v.title, text: v.text, left: Math.max(0, (v.endsAt - t) / 1000), total: total,
@@ -1499,12 +1516,14 @@
 						hp: Math.max(0, h.hp), maxHp: maxHp(h) };
 				}),
 				feed: S.feed.slice(0, 8),
+				victory: S.victory || null,
 				ritual: cfg.viewerSummon && !b && !v && cfg.summonTarget > 0 ? {
 					count: S.ritual.count,
 					target: cfg.summonTarget,
 					pct: cfg.summonTarget ? S.ritual.count / cfg.summonTarget : 0,
 				} : null,
 				nextBossIn: cfg.bossInterval > 0 && !b ? Math.max(0, (S.nextBossAt - t) / 1000) : null,
+				raidEvery: cfg.bossInterval || 0,
 				nextEventIn: cfg.eventInterval > 0 && !v ? Math.max(0, (S.nextEventAt - t) / 1000) : null,
 			};
 		}
@@ -1530,6 +1549,6 @@
 		ALIASES: ALIASES,
 		content: C,
 		fmtSec: fmtSec,
-		version: '1.6.0-rc11',
+		version: '1.6.0-rc12',
 	};
 }));

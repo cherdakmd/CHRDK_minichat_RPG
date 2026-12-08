@@ -600,4 +600,33 @@ if (failures) {
 	console.log('\nПровалено тестов: ' + failures);
 	process.exit(1);
 }
+test('реплики босса: ярость и предсмертие', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	h.say('Max', '!герой');
+	h.game.spawnBoss('goblin');
+	var b = h.game.state.boss;
+	b.hp = Math.round(b.maxHp * 0.20);
+	h.say('Max', '!удар');
+	assert.ok(h.game.state.boss.quote && /ГОООБЛИНЫ/.test(h.game.state.boss.quote.text), 'реплика ярости на ≤25% HP');
+	b.hp = 40;
+	h.say('Max', '!удар');
+	assert.ok(h.game.state.boss.hp > 0, 'босс ещё жив');
+	assert.ok(/короооона/.test(h.game.state.boss.quote.text), 'предсмертная реплика на ≤10% HP');
+	assert.ok(h.game.view().boss.raged === true, 'флаг ярости в view');
+});
+
+test('карточка победы: S.victory и view', function () {
+	var h = harness({ bossInterval: 0, eventInterval: 0 });
+	h.say('Max', '!герой');
+	h.game.spawnBoss('goblin');
+	h.game.state.boss.hp = 1;
+	h.say('Max', '!удар');
+	var w = h.game.state.victory;
+	assert.ok(w && w.mvp === 'Max', 'карточка победы с MVP');
+	assert.ok(w.top.length >= 1 && w.top[0].name === 'Max', 'топ урона в карточке');
+	assert.strictEqual(h.game.view().victory, w);
+	h.game.spawnBoss('troll'); // новый босс — карточка ушла
+	assert.strictEqual(h.game.state.victory, null);
+});
+
 console.log('\nВсе тесты пройдены');

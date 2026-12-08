@@ -631,3 +631,31 @@
   масштабом applySize, не трогать!). firstRender-флаг против вспышки на загрузке.
 - /boss: .crit-glow — красная рамка-вспышка #wrap 350 мс на крите (в дополнение
   к shake). #wrap получил transition: box-shadow .18s.
+
+### 12.10 Двенадцать улучшений оверлея (v1.6.0-rc12)
+Движок:
+- Реплики боссов: bosses[] получили rage:/death:; bossDamage ставит b.raged/b.dying +
+  b.quote{text, ts} на 25%/10% (log '🗯 …'); view.boss.quote/raged.
+- Карточка победы: finishBoss(true) пишет S.victory{id,name,icon,mvp,ts,top[3]{name,dmg,heal}},
+  spawnBoss() чистит; view.victory. view.raidEvery = cfg.bossInterval (знаменатель прогресс-бара).
+Оверлей:
+- updateTop(): ключевой диф рядов (same names → обновление .hpbar width/.lvl/.nm/.medal
+  на месте) — заработал transition width; полная пересборка при смене состава.
+- heroFx: +hp в lastTop; падение HP → .hpbar 'hp-hit' (вспышка).
+- Победа: #victory показ 10 с от ts; конфетти 36 шт (.confetti, --cx/--rot) при новом ts.
+- Реплика: #boss-quote 5 с от ts + .pop при новом ts. Ярость: .boss.rage (rage-pulse).
+- Комбо: updateCombo по окну 2500 мс, ≥3 → #combo «⚡ xN СЕРИЯ».
+- Крона: medal[0]='👑', .top-row.mvp (градиент + drop-shadow).
+- Частицы: initParticles() заменил initSnow; OV.particles (''|snow|embers|stars),
+  зима → снег по умолчанию; rebuild при смене; ОСТОРОЖНО: .snowflake/.ember/.star
+  живут в #fx, ключ data-on для свапа не используется (только спрайты).
+- Спрайты: sprImg добавил data-fb; глобальный таймер 280 мс свапает src A↔B
+  (goblin.svg ↔ goblinb.svg) по Math.floor(now/550)%2; document.hidden — пауза.
+  Кадр B: генератор — сдвиг сетки на 1px вниз + глаза 'E'→'.' (24 файла).
+- Лента: feedSprite() ищет имя героя в тексте через CLS_MAP (накопленный name→clsId
+  из v.top) → .feed-spr; в feed нет поля name (log(kind,text,ts)).
+- Демо: ?demo=1 — runDemo(): симуляция боя в render() (шаг 850 мс), SSE не подключается.
+Пульт: overlayParticles (select), SAVE_GROUPS ov-look; предпросмотр #ov-preview
+  (pv-ov/pv-boss/pv-refresh), тест-сцены copyOverlayUrl('demo-ov'|'demo-boss').
+/Boss: bb-quote (5 с), win-баннер с топ-3 от v.victory, демо ?demo=1, спрайт data-fb.
+Сервер: SERVER_DEFAULTS.overlayParticles (''), ovInfo.particles (whitelist).

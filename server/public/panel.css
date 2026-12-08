@@ -189,3 +189,6 @@ code { background: rgba(232,194,106,.12); border-radius: 4px; padding: 1px 5px; 
   padding: 9px 18px; font-size: 13.5px; box-shadow: 0 8px 24px rgba(0,0,0,.5); z-index: 50;
 }
 .toast-err { border-color: var(--red); color: #FFB3B6; }
+
+/* предпросмотр оверлея в пульте */
+.pv-frame { border: 1px solid rgba(255,255,255,.14); border-radius: 10px; overflow: hidden; background: #0b0812; }

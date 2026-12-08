@@ -45,6 +45,7 @@ var SERVER_DEFAULTS = {
 	overlayToastSize: 100, // размер всплывашек, % (?tsize=1.3)
 	overlayToastTime: 5,   // секунд до исчезновения всплывашки (?toast=8)
 	overlayHide: '',       // скрытые блоки через запятую: boss,vote,ritual,buffs,top,feed,idle,count (?hide=)
+	overlayParticles: '',  // частицы атмосферы: '' | snow | embers | stars
 };
 
 // сервисы, в чат которых писать нельзя (дублирует список моста — для пульта)
@@ -407,6 +408,7 @@ function createServer(opts) {
 			scale: Math.max(0.3, Math.min(3, Number(settings.overlayScale) || 1)),
 			width: Math.max(260, Math.min(1100, Number(settings.overlayWidth) || 560)),
 			sound: !!settings.overlaySound,
+			particles: ['snow', 'embers', 'stars'].indexOf(settings.overlayParticles) >= 0 ? settings.overlayParticles : '',
 		};
 	};
 	timers.push(setInterval(function () {

@@ -122,6 +122,25 @@
       источников. Ручные параметры URL (?theme=…, ?size=…, ?hide=…) по-прежнему работают
       и имеют приоритет над настройками здесь.</p>
 
+      <details class="acc acc-sub">
+        <summary>📺 Предпросмотр и тест-сцена</summary>
+        <div class="acc-body">
+          <div class="row">
+            <button class="btn" id="pv-ov">🖥 Оверлей</button>
+            <button class="btn" id="pv-boss">🎯 Босс</button>
+            <button class="btn btn-ghost" id="pv-refresh">↻ Обновить</button>
+          </div>
+          <div class="pv-frame"><iframe id="ov-preview" title="Предпросмотр оверлея" style="border:0;width:100%;height:220px"></iframe></div>
+          <p class="muted-sm">Мини-кадр живого источника — показывается ровно то, что увидят зрители.</p>
+          <div class="row">
+            <button class="btn btn-ghost" id="demo-ov-copy">🕹 Копировать тест-сцену оверлея</button>
+            <button class="btn btn-ghost" id="demo-boss-copy">🕹 Копировать тест-сцену босса</button>
+          </div>
+          <p class="muted-sm">Тест-сцена (?demo=1) — синтетический бой для проверки эффектов в OBS
+          без реального чата: криты, ярость, реплики босса, серии, конфетти, падение героев.</p>
+        </div>
+      </details>
+
         <details class="acc acc-sub">
           <summary>Вид и шрифт</summary>
           <div class="acc-body">

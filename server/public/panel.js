@@ -297,6 +297,9 @@ var OV_LOOK_FIELDS = [
 		['arial', 'Arial — компактный'], ['verdana', 'Verdana — крупный, для телефона'],
 		['system', 'Системный'],
 	]],
+	['overlayParticles', 'Частицы атмосферы', 'select', [
+		['', 'Выключены'], ['snow', 'Снег ❄'], ['embers', 'Угли 🔥'], ['stars', 'Звёзды ✦'],
+	]],
 ];
 var OV_SIZE_FIELDS = [
 	['overlaySize', 'Размер текста, % (100 = как есть, 120 — крупнее)'],
@@ -361,8 +364,12 @@ function applyOverlayPreset(name) {
 }
 
 function copyOverlayUrl(kind) {
-	var url = kind === 'boss' ? bossUrl() : overlayUrl();
-	function done() { toast((kind === 'boss' ? 'Босс-адрес' : 'Адрес оверлея') + ' скопирован — вставь в источник «Браузер»'); }
+	var url, label = 'Адрес оверлея';
+	if (kind === 'boss') { url = bossUrl(); label = 'Босс-адрес'; }
+	else if (kind === 'demo-ov') { url = overlayUrl() + '?demo=1'; label = 'Тест-сцена оверлея'; }
+	else if (kind === 'demo-boss') { url = bossUrl() + '?demo=1'; label = 'Тест-сцена босса'; }
+	else url = overlayUrl();
+	function done() { toast(label + ' скопирован — вставь в источник «Браузер»'); }
 	if (navigator.clipboard && navigator.clipboard.writeText) {
 		navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
 	} else { fallbackCopy(url); done(); }
@@ -380,7 +387,7 @@ function fallbackCopy(text) {
 var SAVE_GROUPS = {
 	game: null, // собирается отдельно (data-set="game:…")
 	server: ['mcHost', 'mcPort', 'botName', 'sendInterval', 'maxLen', 'rateLimitPerMin'],
-	'ov-look': ['overlayTheme', 'overlayFont'],
+	'ov-look': ['overlayTheme', 'overlayFont', 'overlayParticles'],
 	'ov-size': ['overlaySize', 'overlayToastSize', 'overlayToastTime', 'overlayWidth', 'overlayScale'],
 	'ov-modules': null,
 	'ov-switch': null,
@@ -535,6 +542,21 @@ $('ov-sound').addEventListener('change', updateOverlayUrl);
 $('overlay-modules').addEventListener('change', updateOverlayUrl);
 $('overlay-copy').addEventListener('click', function () { copyOverlayUrl('overlay'); });
 $('boss-copy').addEventListener('click', function () { copyOverlayUrl('boss'); });
+
+/* предпросмотр и тест-сцена */
+var pvKind = null;
+function pvShow(kind) {
+	pvKind = kind;
+	var url = (kind === 'boss' ? bossUrl() : overlayUrl()) + '?pv=' + Date.now();
+	$('ov-preview').src = url;
+	$('pv-ov').classList.toggle('btn-ghost', kind !== 'ov');
+	$('pv-boss').classList.toggle('btn-ghost', kind !== 'boss');
+}
+$('pv-ov').addEventListener('click', function () { pvShow('ov'); });
+$('pv-boss').addEventListener('click', function () { pvShow('boss'); });
+$('pv-refresh').addEventListener('click', function () { if (pvKind) pvShow(pvKind); });
+$('demo-ov-copy').addEventListener('click', function () { copyOverlayUrl('demo-ov'); });
+$('demo-boss-copy').addEventListener('click', function () { copyOverlayUrl('demo-boss'); });
 document.addEventListener('click', function (e) {
 	if (e.target.dataset && e.target.dataset.preset) applyOverlayPreset(e.target.dataset.preset);
 });
