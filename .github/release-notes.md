@@ -23,3 +23,5 @@ VKPlay подключаются прямо в настройках пульта.
 4. «Настройки» → заполни Twitch/VKPlay → «💾 Сохранить».
 
 ---
+---
+Автор: dedworkshop · [Донат](https://dalink.to/dedworkshop) · [Twitch](https://www.twitch.tv/dedworkshop) · [Telegram](https://t.me/cherdakmd)
