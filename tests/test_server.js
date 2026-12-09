@@ -679,6 +679,44 @@ function say(app, name, text, service, roles) {
 		assert.ok(w.document.getElementById('js-error') && w.document.getElementById('js-error').hidden, 'экран ошибок скрыт, когда ошибок нет');
 	});
 
+	await test('пульт: быстрые тумблеры применяются сразу — пауза/звук/частицы без «Сохранить»', async function () {
+		let JSDOM = null;
+		try { JSDOM = require('jsdom').JSDOM; } catch (e) { /* нет jsdom — пропускаем (CI ставит npm install) */ }
+		if (!JSDOM) return console.log('  (jsdom не установлен — тест тумблеров пропущен)');
+		var html = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.html'), 'utf8');
+		var js = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.js'), 'utf8');
+		var dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost:8090/panel' });
+		var w = dom.window;
+		w.EventSource = function () { this.close = function () {}; };
+		var calls = [];
+		w.fetch = function (url, opts) {
+			var u = String(url);
+			if (u.indexOf('/api/cmd') >= 0) {
+				calls.push({ url: u, body: JSON.parse((opts && opts.body) || '{}') });
+				return Promise.resolve({ json: function () { return Promise.resolve({ ok: true }); } });
+			}
+			return new Promise(function () {}); // /api/state не приходит — рендер не стартует
+		};
+		w.eval(js);
+		function fire(id) {
+			var el = w.document.getElementById(id);
+			el.checked = true;
+			el.dispatchEvent(new w.Event('change', { bubbles: true }));
+		}
+		fire('qb-pause');
+		fire('qb-sound');
+		w.document.getElementById('qb-particles').click();
+		var types = calls.map(function (c) { return c.body.type; });
+		assert.ok(types.indexOf('pause') >= 0, 'пауза ушла сразу');
+		var snd = calls.filter(function (c) { return c.body.server && c.body.server.overlaySound !== undefined; })[0];
+		assert.ok(snd && snd.body.server.overlaySound === true, 'звук оверлея уходит settings-ом');
+		var pt = calls.filter(function (c) { return c.body.server && c.body.server.overlayParticles !== undefined; })[0];
+		assert.equal(pt.body.server.overlayParticles, 'snow', 'частицы циклятся выкл→снег');
+		// элементы quickbar есть в разметке
+		['qb-pause', 'qb-demo', 'qb-sound', 'qb-fit', 'qb-votenoprefix', 'qb-particles', 'qb-particles-val']
+			.forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') >= 0, 'quickbar ID ' + id); });
+	});
+
 	await test('пульт: все ID из panel.js существуют в panel.html (защита от «мёртвых» кнопок)', async function () {
 		var js = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.js'), 'utf8');
 		var html = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.html'), 'utf8');
