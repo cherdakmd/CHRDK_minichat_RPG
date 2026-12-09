@@ -717,6 +717,28 @@ function say(app, name, text, service, roles) {
 			.forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') >= 0, 'quickbar ID ' + id); });
 	});
 
+	await test('пульт: режимы колонок — чипы переключают класс body и запоминаются', async function () {
+		let JSDOM = null;
+		try { JSDOM = require('jsdom').JSDOM; } catch (e) { /* нет jsdom — пропускаем */ }
+		if (!JSDOM) return console.log('  (jsdom не установлен — тест колонок пропущен)');
+		var html = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.html'), 'utf8');
+		var js = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.js'), 'utf8');
+		var dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost:8090/panel' });
+		var w = dom.window;
+		w.EventSource = function () { this.close = function () {}; };
+		w.fetch = function () { return new Promise(function () {}); };
+		w.eval(js);
+		assert.ok(w.document.body.classList.contains('layout-auto'), 'по умолчанию — авто');
+		var chip2 = w.document.querySelector('#layout-group .chip-opt[data-layout="2"]');
+		chip2.click();
+		assert.ok(w.document.body.classList.contains('layout-2'), 'клик «2» → body.layout-2');
+		assert.ok(!w.document.body.classList.contains('layout-auto'), 'авто снялся');
+		assert.ok(w.document.querySelector('#layout-group .chip-opt[data-layout="2"]').classList.contains('active'), 'чип подсвечен');
+		assert.equal(w.localStorage.getItem('panel-layout'), '2', 'режим сохранён в localStorage');
+		w.document.querySelector('#layout-group .chip-opt[data-layout="auto"]').click();
+		assert.ok(w.document.body.classList.contains('layout-auto'), 'возврат к авто работает');
+	});
+
 	await test('пульт: все ID из panel.js существуют в panel.html (защита от «мёртвых» кнопок)', async function () {
 		var js = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.js'), 'utf8');
 		var html = fs.readFileSync(path.join(__dirname, '..', 'server', 'public', 'panel.html'), 'utf8');
