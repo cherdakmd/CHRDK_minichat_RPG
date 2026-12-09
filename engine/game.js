@@ -193,6 +193,6 @@
 		ALIASES: Commands.ALIASES,   // словарь синонимов (для документации и тестов)
 		content: C,
 		fmtSec: U.fmtSec,
-		version: '2.5.0',
+		version: '2.6.0',
 	};
 }));

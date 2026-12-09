@@ -934,3 +934,30 @@ on('qb-particles', 'click', function () {
 	var pv = $('qb-particles-val');
 	if (pv) pv.textContent = PARTICLE_NAMES[next] || 'выкл';
 });
+
+/* ------------------------------------------------------------ ▦ режимы колонок */
+var LAYOUTS = ['auto', '1', '2', '3'];
+function applyLayout(mode) {
+	if (LAYOUTS.indexOf(mode) < 0) mode = 'auto';
+	var cl = document.body.classList;
+	LAYOUTS.forEach(function (l) { cl.remove('layout-' + l); });
+	cl.add('layout-' + mode);
+	try { localStorage.setItem('panel-layout', mode); } catch (e) {}
+	var btns = document.querySelectorAll('#layout-group .chip-opt');
+	for (var i = 0; i < btns.length; i++) {
+		if (btns[i].getAttribute('data-layout') === mode) btns[i].classList.add('active');
+		else btns[i].classList.remove('active');
+	}
+}
+(function () {
+	var saved = 'auto';
+	try { saved = localStorage.getItem('panel-layout') || 'auto'; } catch (e) {}
+	applyLayout(saved);
+})();
+on('layout-group', 'click', function (e) {
+	var t = e.target && e.target.closest && e.target.closest('.chip-opt');
+	if (!t) return;
+	var mode = t.getAttribute('data-layout');
+	applyLayout(mode);
+	toast(mode === 'auto' ? '▦ Колонки: авто — подстраивается под ширину окна' : '▦ Колонки: ' + mode);
+});
