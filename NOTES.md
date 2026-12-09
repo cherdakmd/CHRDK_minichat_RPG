@@ -949,3 +949,29 @@ Twitch, YouTube, VKPlay. Реализовано: MiniChat и прямые кон
   экспоненциальный backoff. Тесты: parseTarget ×4, API-элементы
   (+SuperChat 150,50 ₽ → 150.5), Innertube (+next-токен), extractFromPage.
 - Настройки пульта: youtubeTarget, youtubeApiKey → restartNetwork().
+
+### 16.2 Авторизация через браузер (v2.3.0)
+- Запрос: «можно добавить авторизацию через браузер?» — вместо ручного
+  выпрашивания токенов.
+- Twitch — честный implicit-OAuth: страница /oauth/twitch (redirect_uri
+  приложения Twitch) читает hash access_token → POST /api/cmd oauthTwitch →
+  сервер валидирует токен (id.twitch.tv/oauth2/validate, таймаут 8 с) →
+  сохраняет token+ник АВТОМАТИЧЕСКИ (vr.login) → restartNetwork.
+  Одноразовая настройка: приложение на dev.twitch.tv/console + Redirect URL
+  (<origin>/oauth/twitch, копируется кнопкой) + Client ID в поле twitchClientId.
+  oauth.html: postMessage opener'у {source:'chatrpg-oauth'} → панель
+  (oauthDirty) перерисовывает настройки + тост с логином бота.
+- VKPlay — браузер-помощник: открыть live.vkvideo.ru из пульта, в консоли
+  выполнить copy(JSON.stringify(localStorage.getItem('auth')||'')) (строка
+  копируется кнопкой «Скопировать строку для консоли»), вставить в поле
+  «Применить» → cmd oauthVKPlay парсит И JSON (accessToken), И голый токен.
+- YouTube — без изменений: OAuth Google требует клиент-секрет и consent
+  screen; чтение по ссылке уже работает без ключей.
+- ТОКСИЧНЫЙ УРОК: `await` внутри НЕ-async функции в strict-скрипте — это
+  просто идентификатор: node --check и require ПРОХОДЯТ, а в рантайме
+  ReferenceError «await is not defined» при выполнении ветки. Ловится
+  только реальным вызовом! cmd() стал async; HTTP-обработчик await'ит;
+  стабы fetch в тестах обязаны проксировать посторонние URL в origFetch
+  (иначе post() теста перехватывается самим стабом → {}).
+- Тесты 46+35: валидация (префикс oauth: снят, ник подставлен), отказ
+  Twitch, VKPlay JSON/голый токен, /oauth/twitch 200.

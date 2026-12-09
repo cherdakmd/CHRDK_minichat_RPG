@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Chat RPG — вход через Twitch</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #1c1533; color: #f3ecff; font: 16px/1.5 system-ui, sans-serif; }
+  .card { max-width: 460px; margin: 24px; padding: 28px; border-radius: 14px;
+    background: #241a42; border: 1px solid #6a4fc1; text-align: center; }
+  h1 { font-size: 20px; margin: 0 0 12px; color: #e6c78a; }
+  .ok { color: #7be08a; font-size: 18px; }
+  .bad { color: #ff7b7b; }
+  small { color: #b9a8e8; }
+  code { background: #171029; padding: 2px 6px; border-radius: 6px; font-size: 13px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>⚔ Chat RPG — Twitch</h1>
+    <div id="res">Проверяю токен…</div>
+    <p><small>Это окно можно закрыть — настройки пульта уже обновлены.<br>
+    Вернись во вкладку «Настройки» — статус появится рядом с кнопкой.</small></p>
+  </div>
+<script>
+(function () {
+  var el = document.getElementById('res');
+  // Twitch возвращает токен в hash-фрагменте: #access_token=…&scope=…&error=…
+  var h = String(location.hash || '').replace(/^#/, '');
+  var p = {};
+  h.split('&').forEach(function (kv) {
+    var i = kv.indexOf('=');
+    if (i > 0) p[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' '));
+  });
+  if (p.error) {
+    el.innerHTML = '<span class="bad">Отказано: ' + (p.error_description || p.error) + '</span>';
+    return;
+  }
+  if (!p.access_token) {
+    el.innerHTML = '<span class="bad">Токен не пришёл — открой вход заново с пульта.</span>';
+    return;
+  }
+  fetch('/api/cmd', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'oauthTwitch', token: p.access_token }),
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    if (j && j.ok) {
+      el.innerHTML = '<span class="ok">✓ Вход выполнен: бот «' + j.login + '»</span><br>' +
+        '<small>Скоупы: <code>' + (j.scopes || []).join(', ') + '</code></small>';
+      try { if (window.opener) window.opener.postMessage({ source: 'chatrpg-oauth', ok: true, login: j.login }, '*'); } catch (e) { /* окно без открывателя */ }
+    } else {
+      el.innerHTML = '<span class="bad">Не сохранилось: ' + ((j && j.error) || 'ошибка') + '</span>';
+    }
+  }).catch(function (e) {
+    el.innerHTML = '<span class="bad">Сеть недоступна: ' + e + '</span>';
+  });
+  history.replaceState(null, '', '/oauth/twitch'); // токен не остаётся в адресе
+})();
+</script>
+</body>
+</html>

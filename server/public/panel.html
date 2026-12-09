@@ -262,6 +262,34 @@
         <label class="check"><input type="checkbox" id="set-sendVia"> Отправлять через REST (POST /api) вместо WebSocket</label>
         <div class="row"><button class="btn" data-save="server">💾 Сохранить</button><span id="settings-note" class="muted-sm"></span></div>
       </div>
+      <div class="acc-open-body">
+        <h3>🔑 Авторизация через браузер</h3>
+        <div class="oauth-row">
+          <div>
+            <b>🟣 Twitch</b> — <span id="twitch-oauth-hint" class="muted-sm"></span>
+            <div class="row" style="margin-top:6px;gap:8px;align-items:center">
+              <button class="btn" id="btn-twitch-oauth">🟣 Войти через Twitch</button>
+              <button class="btn btn-ghost" id="oauth-copy">📋 Копировать Redirect URL</button>
+            </div>
+            <div class="muted-sm" id="twitch-oauth-help" style="margin-top:6px"></div>
+          </div>
+        </div>
+        <div class="oauth-row" style="margin-top:12px">
+          <div>
+            <b>🔵 VKPlay</b> — <span class="muted-sm">токен берётся из твоего браузера одной строкой</span>
+            <div class="row" style="margin-top:6px;gap:8px;align-items:center">
+              <button class="btn" id="vk-open">🌐 Открыть live.vkvideo.ru</button>
+              <button class="btn btn-ghost" id="vk-copy">📋 Скопировать строку для консоли</button>
+            </div>
+            <div class="muted-sm" id="vk-help" style="margin-top:6px">На открытой странице: F12 → Console → вставь строку и Enter (она скопирует токен в буфер). Затем вставь сюда:</div>
+            <div class="row" style="margin-top:6px;gap:8px;align-items:center">
+              <input class="input" id="vk-paste" placeholder="вставь скопированное (JSON или токен)">
+              <button class="btn" id="vk-apply">✓ Применить</button>
+            </div>
+          </div>
+        </div>
+        <div class="muted-sm" style="margin-top:10px">🔴 YouTube пишется только через OAuth всего канала Google — для него достаточно поля «ID видео/канала» выше: бот читает чат без ключей.</div>
+      </div>
     </details>
     <details class="acc">
       <summary>💾 Прогресс</summary>
