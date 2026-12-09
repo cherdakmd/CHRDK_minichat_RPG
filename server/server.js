@@ -60,6 +60,7 @@ var SERVER_DEFAULTS = {
 	vkPlayToken: '',       // accessToken (localStorage «auth») для ответов
 	youtubeTarget: '',     // YouTube: ID видео/канала (UC…)/@хэндл/ссылка — только чтение
 	youtubeApiKey: '',     // YouTube: API-ключ (необязателен; надёжнее скрейпа)
+	twitchClientId: '',    // Client ID приложения Twitch (для кнопки «Войти через Twitch»)
 };
 
 var NO_CHAT = Platforms.NO_CHAT; // единый список с мостом — дублирования больше нет
@@ -350,7 +351,7 @@ function createServer(opts) {
 	}
 
 	/* ---------------- команды пульта */
-	function cmd(body) {
+	async function cmd(body) {
 		var t = body && body.type;
 		switch (t) {
 			case 'raid':
@@ -393,6 +394,48 @@ function createServer(opts) {
 			case 'diagTest': { // 🧪 самопроверка входа: сообщение движку как будто от зрителя
 				var v = handleIncoming({ service: 'minichat', userId: 'diag-test', name: 'Тест связи', text: '!рпг' });
 				return { ok: true, verdict: v };
+			}
+			case 'oauthTwitch': { // 🔑 токен из браузера: валидируем и сохраняем (ник — сам)
+				var tk = String(body.token || '').trim().replace(/^oauth:/i, '');
+				if (!tk) return { ok: false, error: 'пустой токен' };
+				var vr;
+				try {
+					vr = await (fetch('https://id.twitch.tv/oauth2/validate', {
+						headers: { 'Authorization': 'OAuth ' + tk },
+						signal: AbortSignal.timeout(8000),
+					}).then(function (r) { return r.json(); }));
+				} catch (e) {
+					return { ok: false, error: 'Twitch не ответил: ' + String(e.message || e) };
+				}
+				if (!vr || !vr.login) return { ok: false, error: 'Twitch отклонил токен' };
+				settings.twitchToken = tk;
+				settings.twitchNick = vr.login; // ник бот-аккаунта — автоматически
+				persistConfig();
+				if (!demoMode) restartNetwork();
+				log('twitch: токен сохранён, бот «' + vr.login + '»');
+				return { ok: true, login: vr.login, scopes: vr.scopes || [], expiresIn: vr.expires_in || 0 };
+			}
+			case 'oauthVKPlay': { // 🔑 токен VKPlay из помощника (JSON из localStorage «auth» или голый токен)
+				var raw = body.data;
+				var token = '';
+				if (raw && typeof raw === 'object') token = String(raw.accessToken || raw.access_token || '');
+				else if (typeof raw === 'string') {
+					var s0 = raw.trim();
+					if (s0.charAt(0) === '{' || s0.charAt(0) === '"') {
+						try {
+							var po = JSON.parse(s0);
+							if (typeof po === 'string') token = po;
+							else token = String(po.accessToken || po.access_token || '');
+						} catch (e) { /* не JSON — попробуем как голый токен */ }
+					}
+					if (!token && /^[A-Za-z0-9_-]{20,}$/.test(s0)) token = s0;
+				}
+				if (!token) return { ok: false, error: 'токен не найден во вставке' };
+				settings.vkPlayToken = token;
+				persistConfig();
+				if (!demoMode) restartNetwork();
+				log('vkplay: токен сохранён из помощника');
+				return { ok: true };
 			}
 			case 'bosses': // конструктор боссов: полный список с пульта
 				if (!Array.isArray(body.list)) return { ok: false, error: 'нужен массив list' };
@@ -492,6 +535,8 @@ function createServer(opts) {
 				if (u === '/') { res.writeHead(302, { Location: '/panel' }); return res.end(); }
 				if (u === '/panel') return sendFile(res, public_('panel.html'));
 				if (u === '/overlay') return sendFile(res, public_('overlay.html'));
+				// страница приёма OAuth-токена Twitch (redirect_uri приложения)
+				if (u === '/oauth/twitch') return sendFile(res, public_('oauth.html'));
 				if (u === '/boss') return sendFile(res, public_('boss.html'));
 				if (u === '/boss.css') return sendFile(res, public_('boss.css'));
 				if (u === '/boss.js') return sendFile(res, public_('boss.js'));
@@ -521,8 +566,8 @@ function createServer(opts) {
 				return json(res, 404, { error: 'нет такого пути' });
 			}
 			if (req.method === 'POST' && (u === '/api/cmd' || u === '/api/import')) {
-				return readBody(req).then(function (body) {
-					var r = u === '/api/import' ? cmd({ type: 'import', data: body && (body.data || body) }) : cmd(body);
+				return readBody(req).then(async function (body) {
+					var r = await (u === '/api/import' ? cmd({ type: 'import', data: body && (body.data || body) }) : cmd(body));
 					json(res, r.ok === false ? 400 : 200, r);
 				}).catch(function (e) { json(res, 400, { ok: false, error: String(e.message || e) }); });
 			}

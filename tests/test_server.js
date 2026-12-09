@@ -463,6 +463,51 @@ function say(app, name, text, service, roles) {
 		c.stop();
 	});
 
+	await test('oauth: twitch-валидация сохраняет токен и ник, vkplay — токен из JSON, страница /oauth/twitch отдаётся', async function () {
+		var app = await startApp(tmpDir());
+		var origFetch = global.fetch;
+		try {
+			// стаб: перехватываем только валидацию Twitch, HTTP-запросы теста идут как обычно
+			global.fetch = function (url, opts) {
+				if (String(url).indexOf('id.twitch.tv/oauth2/validate') >= 0)
+					return Promise.resolve({ json: function () {
+						return Promise.resolve({ login: 'dedbot', client_id: 'cid', scopes: ['chat:read', 'chat:edit'], expires_in: 12345 });
+					} });
+				return origFetch(url, opts);
+			};
+			var r = await post(app.base + '/api/cmd', { type: 'oauthTwitch', token: 'oauth:abc123' });
+			assert.equal(r.ok, true, JSON.stringify(r));
+			assert.equal(r.login, 'dedbot');
+			var st = await get(app.base + '/api/state');
+			assert.equal(st.settings.server.twitchToken, 'abc123', 'префикс oauth: снят');
+			assert.equal(st.settings.server.twitchNick, 'dedbot', 'ник подставился сам');
+			// Twitch отклонил токен (валидация отвечает без login)
+			global.fetch = function (url, opts) {
+				if (String(url).indexOf('id.twitch.tv/oauth2/validate') >= 0)
+					return Promise.resolve({ json: function () { return Promise.resolve({}); } });
+				return origFetch(url, opts);
+			};
+			r = await post(app.base + '/api/cmd', { type: 'oauthTwitch', token: 'bad' });
+			assert.equal(r.ok, false);
+			// VKPlay: полный JSON из localStorage «auth»
+			r = await post(app.base + '/api/cmd', { type: 'oauthVKPlay', data: JSON.stringify({ accessToken: 'vk-token-1', refreshToken: 'r', clientId: 'c' }) });
+			assert.equal(r.ok, true, JSON.stringify(r));
+			st = await get(app.base + '/api/state');
+			assert.equal(st.settings.server.vkPlayToken, 'vk-token-1');
+			// VKPlay: голый токен строкой
+			r = await post(app.base + '/api/cmd', { type: 'oauthVKPlay', data: 'plaintexttoken1234567890AB' });
+			assert.equal(r.ok, true, JSON.stringify(r));
+			// страница приёма токена
+			var page = await fetch(app.base + '/oauth/twitch');
+			assert.equal(page.status, 200);
+			var html = await page.text();
+			assert.ok(/chatrpg-oauth/.test(html), 'oauth-страница со скриптом приёма');
+		} finally {
+			global.fetch = origFetch;
+			app.close();
+		}
+	});
+
 	await test('хаб: дедупликация одной команды из MiniChat и прямого коннектора', async function () {
 		var app = await startApp(tmpDir());
 		try {

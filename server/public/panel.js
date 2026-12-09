@@ -272,11 +272,13 @@ var SERVER_FIELDS = [
 	['vkPlayToken', '🔵 VKPlay: accessToken (localStorage «auth»), пусто — только чтение'],
 	['youtubeTarget', '🔴 YouTube: ID видео/канала (UC…)/@хэндл/ссылка — только чтение'],
 	['youtubeApiKey', '🔴 YouTube: API-ключ (необязателен, надёжнее скрейпа)'],
+	['twitchClientId', '🟣 Twitch: Client ID приложения (для кнопки «Войти») '],
 ];
 
 function renderSettings(st, force) {
-	if (settingsShown && !force) return;
+	if (settingsShown && !force && !oauthDirty) return;
 	settingsShown = true;
+	oauthDirty = false;
 	var g = st.settings.game, sv = st.settings.server;
 	$('game-settings').innerHTML = GAME_FIELDS.map(function (f) {
 		if (f[2] === 'bool') {
@@ -290,6 +292,7 @@ function renderSettings(st, force) {
 		return '<div class="field"><label>' + esc(f[1]) + '</label>' +
 			'<input class="input" data-set="server:' + esc(f[0]) + '" value="' + esc(sv[f[0]]) + '"></div>';
 	}).join('');
+	twitchOauthHint(sv);
 	var fieldHtml = function (f) {
 		if (f[2] === 'select') {
 			return '<div class="field"><label>' + esc(f[1]) + '</label>' +
@@ -418,7 +421,7 @@ var SAVE_GROUPS = {
 	game: null, // собирается отдельно (data-set="game:…")
 	server: ['mcHost', 'mcPort', 'botName', 'sendInterval', 'maxLen', 'rateLimitPerMin',
 		'twitchChannel', 'twitchNick', 'twitchToken', 'vkPlayChannel', 'vkPlayToken',
-		'youtubeTarget', 'youtubeApiKey'],
+		'youtubeTarget', 'youtubeApiKey', 'twitchClientId'],
 	'ov-look': ['overlayTheme', 'overlayFont', 'overlayParticles'],
 	'ov-size': ['overlaySize', 'overlayToastSize', 'overlayToastTime', 'overlayWidth', 'overlayScale'],
 	'ov-modules': null,
@@ -456,6 +459,50 @@ function saveGroup(what) {
 	});
 	if (what === 'server') body.server.sendVia = $('set-sendVia').checked ? 'rest' : 'ws';
 	return cmd(body).then(done);
+}
+
+/* ------------------------------------------------------------ 🔑 авторизация через браузер */
+var oauthDirty = false;
+window.addEventListener('message', function (ev) { // oauth.html сообщает об успехе входа
+	if (!ev.data || ev.data.source !== 'chatrpg-oauth') return;
+	oauthDirty = true;
+	toast(ev.data.ok ? '✓ Twitch: вход выполнен, бот «' + ev.data.login + '»' : 'вход не удался');
+});
+
+function twitchOauthHint(sv) {
+	var el = $('twitch-oauth-hint');
+	if (!el) return;
+	el.textContent = sv.twitchToken
+		? ('✓ токен есть' + (sv.twitchNick ? ' · бот: ' + sv.twitchNick : ''))
+		: 'токена нет — бот только читает чат';
+}
+
+function oauthRedirectUrl() { return location.origin + '/oauth/twitch'; }
+
+function openTwitchOauth() {
+	var cid = ($('[data-set="server:twitchClientId"]') || {}).value;
+	if (!cid) {
+		toast('Сначала создай приложение на dev.twitch.tv и вставь его Client ID — см. подсказку ниже кнопки');
+		return;
+	}
+	var url = 'https://id.twitch.tv/oauth2/authorize?response_type=token' +
+		'&client_id=' + encodeURIComponent(cid) +
+		'&redirect_uri=' + encodeURIComponent(oauthRedirectUrl()) +
+		'&scope=' + encodeURIComponent('chat:read chat:edit') +
+		'&force_verify=true&state=' + Date.now();
+	window.open(url, 'chatrpg-oauth', 'width=520,height=720');
+}
+
+function applyVKPaste() {
+	var box = $('vk-paste');
+	if (!box || !box.value.trim()) return toast('Сначала вставь скопированное из консоли VKPlay');
+	cmd({ type: 'oauthVKPlay', data: box.value }).then(function (r) {
+		if (r && r.ok) {
+			box.value = '';
+			oauthDirty = true;
+			toast('✓ VKPlay: токен сохранён — бот теперь отвечает в чат VKPlay');
+		} else toast('✗ ' + ((r && r.error) || 'не удалось разобрать вставку'));
+	});
 }
 
 /* ------------------------------------------------------------ тест с ботами */
@@ -818,3 +865,22 @@ on('reset-progress', 'click', function () {
 	};
 	es.onerror = function () { es.close(); setTimeout(init, 3000); };
 })();
+
+/* ------------------------------------------------------------ 🔑 авторизация: кнопки */
+on('btn-twitch-oauth', 'click', openTwitchOauth);
+on('oauth-copy', 'click', function () {
+	fallbackCopy(oauthRedirectUrl());
+	toast('Redirect URL скопирован: ' + oauthRedirectUrl());
+});
+on('vk-open', 'click', function () {
+	window.open('https://live.vkvideo.ru', 'chatrpg-vk', 'width=1000,height=800');
+});
+on('vk-copy', 'click', function () {
+	// строка для консоли live.vkvideo.ru: копирует содержимое localStorage «auth» в буфер
+	fallbackCopy("copy(JSON.stringify(localStorage.getItem('auth')||''))");
+	toast('Строка скопирована — вставь в Console на live.vkvideo.ru и нажми Enter');
+});
+on('vk-apply', 'click', applyVKPaste);
+on('vk-paste', 'keydown', function (e) {
+	if (e.key === 'Enter') { e.preventDefault(); applyVKPaste(); }
+});
