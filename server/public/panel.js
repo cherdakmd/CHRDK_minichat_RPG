@@ -265,6 +265,11 @@ var SERVER_FIELDS = [
 	['sendInterval', 'Пауза между сообщениями бота, мс'],
 	['maxLen', 'Макс. длина сообщения бота'],
 	['rateLimitPerMin', 'Ответов в минуту на платформу (0 — без лимита)'],
+	['twitchChannel', '🟣 Twitch: канал (без #) — прямое подключение'],
+	['twitchNick', '🟣 Twitch: ник бот-аккаунта (для ответов)'],
+	['twitchToken', '🟣 Twitch: OAuth-токен (chat:edit), пусто — только чтение'],
+	['vkPlayChannel', '🔵 VKPlay: канал live.vkvideo.ru (имя из адреса)'],
+	['vkPlayToken', '🔵 VKPlay: accessToken (localStorage «auth»), пусто — только чтение'],
 ];
 
 function renderSettings(st, force) {
@@ -409,7 +414,8 @@ function fallbackCopy(text) {
 
 var SAVE_GROUPS = {
 	game: null, // собирается отдельно (data-set="game:…")
-	server: ['mcHost', 'mcPort', 'botName', 'sendInterval', 'maxLen', 'rateLimitPerMin'],
+	server: ['mcHost', 'mcPort', 'botName', 'sendInterval', 'maxLen', 'rateLimitPerMin',
+		'twitchChannel', 'twitchNick', 'twitchToken', 'vkPlayChannel', 'vkPlayToken'],
 	'ov-look': ['overlayTheme', 'overlayFont', 'overlayParticles'],
 	'ov-size': ['overlaySize', 'overlayToastSize', 'overlayToastTime', 'overlayWidth', 'overlayScale'],
 	'ov-modules': null,
@@ -515,6 +521,7 @@ var DIAG_LABELS = {
 	ok: ['команда ✓', 'd-ok'], 'not-cmd': ['не команда', 'd-warn'], plain: ['без «!»', 'd-dim'],
 	echo: ['эхо бота', 'd-dim'], paused: ['⏸ пауза', 'd-warn'], vote: ['голос', 'd-dim'],
 	'no-text': ['⚠ без текста', 'd-bad'], empty: ['пусто', 'd-dim'], unk: ['⚠ без платформы', 'd-warn'],
+	dup: ['дубль', 'd-dim'],
 };
 var lastDiagKey = '';
 function renderDiag(st, force) {

@@ -890,3 +890,41 @@
   «⚠ без текста … JSON: {…}» — следующий скрин даст ТОЧНЫЙ формат.
 - Урок: edit_file отчитался успехом, но правка не легла в файл (проверять
   grep-ом!); повторная вставка python-ом.
+
+## §16 ПРЯМЫЕ ПЛАТФОРМЫ БЕЗ MINICHAT (v2.1.0)
+
+Запрос: «возможность быть и с миничатом, и подключить платформы вручную» —
+Twitch, YouTube, VKPlay. Реализовано: MiniChat и прямые коннекторы работают
+ОДНОВРЕМЕННО как единый конвейер (хаб в server.js).
+
+- net/twitch.js — IRC over WS wss://irc-ws.chat.twitch.tv:443.
+  Чтение анонимно (justinfan). Ответы: OAuth-токен бот-аккаунта (chat:edit),
+  PASS oauth:… + NICK. parseIrcLine: @tags/:prefix/PRIVMSG; роли из badges
+  (broadcaster→owner, moderator→moderator); user-id → ключ героя.
+  Собственные сообщения бота по нику игнорируются.
+- net/vkplay.js — VK Play Live (api.live.vkvideo.ru). Протокол выверен по
+  open-source vkplay-live-message-client (thearturca): GET /v1/blog/{chan}
+  (→ publicWebSocketChannel через deepFind) + GET /v1/ws/connect (токен) →
+  WS wss://pubsub.live.vkvideo.ru/connection/websocket?cf_protocol_version=v2
+  → Centrifugo: {connect:{token,name:'js'}}, {subscribe:{channel:
+  'public-chat:'+psc}}; '{}' ↔ '{}' ping-pong. Публикации push.pub.data:
+  блоки (text → JSON.parse(content)[0], smile → name) через blockText;
+  author.nick/id → сообщение. Ответы: POST /v1/blog/{chan}/
+  public_video_stream/chat (Bearer accessToken, data=urlencoded blocks).
+- Сервис = ТЕ ЖЕ ключи, что у MiniChat ('Twitch', 'VKPlay') — тумблеры
+  «Платформ», ачивки по ключу героя, лимитеры — общие.
+- Хаб: reply — прямому коннектору, если платформа у него, иначе MiniChat;
+  broadcast — MiniChat-активные платформы МИНУС взятые коннекторами + всем
+  коннекторам; дедупликация (service|name|text, 4 с) → diag.dup,
+  вердикт «дубль» в диагностике. Импорт зла исключён.
+- Настройки: twitchChannel/Nick/Token, vkPlayChannel/Token — каналы
+  «Настроек» пульта, поля генерируются из SERVER_FIELDS; изменение →
+  restartNetwork(). Статус сети: online, если жив хотя бы один путь.
+- YouTube отложен: нужен OAuth от Google (API key не даёт чтение чата) —
+  следующий шаг, коннектор появится в net/youtube.js.
+- УРОК CI №3: undici (встроенный fetch) держит keep-alive/SSE-сокеты
+  jsdom-теста — bodyTimeout 3 с бесконечно продлевается, процесс не
+  завершается (пустые _getActiveHandles! смотреть getActiveResourcesInfo).
+  Фикс: тест-раннер завершает процесс сам: process.exit(failures?1:0).
+  Дебаг-цепочка: бисекция скип-листами → SIGUSR1-probe → setTimeout-stack.
+- Тесты: 46 движка + 33 сервера (twitch-парсер, vkplay-блоки/чат, хаб-дедуп).

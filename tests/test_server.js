@@ -369,6 +369,79 @@ function say(app, name, text, service, roles) {
 		}
 	});
 
+	await test('twitch: parseIrcLine — теги, ник, роли из бейджей', async function () {
+		var Twitch = require('../net/twitch.js');
+		var m = Twitch.parseIrcLine('@badge-info=;badges=broadcaster/1;color=#FF0000;display-name=Max;user-id=443322 :max!max@max.tmi.twitch.tv PRIVMSG #chan :!герой маг');
+		assert.equal(m.command, 'PRIVMSG');
+		assert.equal(m.nick, 'max');
+		assert.equal(m.tags['user-id'], '443322');
+		assert.equal(m.tags['display-name'], 'Max');
+		assert.equal(m.text, '!герой маг');
+		assert.deepStrictEqual(Twitch.rolesFromBadges(m.tags.badges), ['owner']);
+		assert.deepStrictEqual(Twitch.rolesFromBadges('moderator/1,vip/1'), ['moderator']);
+		var ping = Twitch.parseIrcLine('PING :tmi.twitch.tv');
+		assert.equal(ping.command, 'PING');
+		assert.ok(!Twitch.parseIrcLine(''));
+		// коннектор отвечает PONG и не падает без сети
+		var origWS = global.WebSocket, pongs = [];
+		global.WebSocket = function () { this.readyState = 1; this.send = function (x) { pongs.push(x); }; this.close = function () {}; };
+		try {
+			var c = new Twitch.TwitchConnector({ channel: 'Chan', sendInterval: 1000 });
+			c.line('PING :tmi.twitch.tv');
+			assert.equal(pongs[0], 'PONG :tmi.twitch.tv');
+			c.line('@badges=moderator/1;user-id=1;display-name=Вася :vasya!vasya@tmi.twitch.tv PRIVMSG #chan :!поход');
+			assert.equal(c.services.Twitch > 0, true);
+			c.stop();
+		} finally {
+			global.WebSocket = origWS;
+		}
+	});
+
+	await test('vkplay: blockText и событие чата из публикации pubsub', async function () {
+		var VK = require('../net/vkplay.js');
+		assert.equal(VK.blockText([{ type: 'text', content: '["!герой"]' }, { type: 'smile', name: '🙂' }]), '!герой 🙂');
+		assert.equal(VK.blockText([]), '');
+		var origWS = global.WebSocket, origFetch = global.fetch, seen = [];
+		global.WebSocket = function () { this.readyState = 1; this.send = function (x) { this._last = x; }; this.close = function () {}; };
+		// стабы сети: коннектор не должен выходить в интернет из тестов
+		global.fetch = function (url) {
+			return Promise.resolve({ json: function () { return Promise.resolve(url.indexOf('/ws/connect') >= 0 ? { token: 'tk' } : { publicWebSocketChannel: 'ch-1' }); } });
+		};
+		try {
+			var v = new VK.VKPlayConnector({ channel: 'chan', sendInterval: 1000, onMessage: function (m) { seen.push(m); } });
+			v.chat({ data: [{ type: 'text', content: '["!поход"]' }], author: { id: 555, nick: 'Вася', roles: [{ role: 'moderator' }] } });
+			assert.equal(seen.length, 1);
+			assert.equal(seen[0].service, 'VKPlay');
+			assert.equal(seen[0].name, 'Вася');
+			assert.equal(seen[0].text, '!поход');
+			assert.deepStrictEqual(seen[0].roles, ['moderator']);
+			assert.equal(v.services.VKPlay > 0, true);
+			v.stop();
+		} finally {
+			global.WebSocket = origWS;
+			global.fetch = origFetch;
+		}
+	});
+
+	await test('хаб: дедупликация одной команды из MiniChat и прямого коннектора', async function () {
+		var app = await startApp(tmpDir());
+		try {
+			var m = { service: 'Twitch', userId: '42', name: 'Max', text: '!герой' };
+			var v1 = app.handleIncoming(m);
+			var v2 = app.handleIncoming(m); // тот же текст через второй путь
+			assert.equal(v1, 'ok');
+			assert.equal(v2, 'dup');
+			assert.equal(Object.keys(app.game.state.heroes).length, 1, 'герой создан один раз');
+			// другая команда проходит
+			assert.equal(app.handleIncoming({ service: 'Twitch', userId: '42', name: 'Max', text: '!я' }), 'ok');
+			// новые поля настроек на месте
+			assert.ok('twitchChannel' in app.settings, 'twitchChannel в дефолтах');
+			assert.ok('vkPlayChannel' in app.settings, 'vkPlayChannel в дефолтах');
+		} finally {
+			app.close();
+		}
+	});
+
 	await test('bridge: MiniChat — нормальный чат (платформа из окна MiniChat), Unknown фильтруется', async function () {
 		var Bridge = require('../net/bridge.js');
 		var OrigWS = global.WebSocket;
@@ -566,6 +639,9 @@ function say(app, name, text, service, roles) {
 		process.exit(1);
 	}
 	console.log('\nВсе тесты сервера пройдены');
+	// принудительный выход: undici/jsdom держат keep-alive и SSE-сокеты,
+	// чьи таймеры не дают процессу завершиться (урок CI v2.1)
+	process.exit(failures ? 1 : 0);
 })().catch(function (e) {
 	console.error('Крах тестового прогона:', e);
 	process.exit(1);
