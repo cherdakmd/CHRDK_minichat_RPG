@@ -670,7 +670,7 @@ function say(app, name, text, service, roles) {
 		try { w.eval(js); } catch (e) { evalErr = e; }
 		assert.ok(!evalErr, 'panel.js исполняется без исключений: ' + (evalErr && evalErr.message));
 		// все вкладки переключают секции
-		['platforms', 'settings', 'players', 'test', 'help', 'game'].forEach(function (tab) {
+		['journal', 'platforms', 'settings', 'test', 'help', 'game'].forEach(function (tab) {
 			w.document.querySelector('.tab[data-tab="' + tab + '"]').click();
 			var active = w.document.querySelector('.tab-section.s-active');
 			assert.ok(active && active.getAttribute('data-section') === tab, 'вкладка «' + tab + '» переключает секцию');

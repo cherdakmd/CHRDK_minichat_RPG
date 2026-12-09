@@ -22,7 +22,7 @@
 
   <nav class="tabs" id="tabs">
     <button class="tab t-active" data-tab="game">Игра</button>
-    <button class="tab" data-tab="players">Игроки <span id="players-count" class="tab-badge">0</span></button>
+    <button class="tab" data-tab="journal">📜 Летопись <span id="players-count" class="tab-badge">0</span></button>
     <button class="tab" data-tab="platforms">Платформы</button>
     <button class="tab" data-tab="settings">Настройки</button>
     <button class="tab" data-tab="test">🤖 Тест</button>
@@ -65,7 +65,25 @@
       </div>
     </div>
 
-    <details class="acc">
+<div class="card">
+      <div class="card-title">Событие и объявления</div>
+      <div id="vote-frame" hidden>
+        <b id="vote-title"></b>
+        <p id="vote-text" class="muted"></p>
+        <div id="vote-options"></div>
+        <div class="vote-foot"><span id="vote-total"></span><span id="vote-timer" class="muted"></span></div>
+      </div>
+      <div id="vote-empty" class="muted">Голосования нет.</div>
+      <div class="row">
+        <button id="event-start" class="btn">🎲 Начать голосование</button>
+      </div>
+      <div class="row">
+        <input id="announce-text" class="input" type="text" maxlength="400" placeholder="Объявление во все активные чаты…">
+        <button id="announce-send" class="btn btn-ghost">📢</button>
+      </div>
+    </div>
+
+        <details class="acc">
       <summary>🛠 Конструктор боссов<span class="acc-hint">свои боссы попадают в общий спавн и в список призыва</span></summary>
       <div class="acc-body">
         <div id="cb-list"></div>
@@ -110,38 +128,20 @@
           placeholder="«Экспорт» кладёт JSON всех своих боссов сюда и в буфер обмена. Вставь чужой JSON и нажми «Загрузить из поля» — набор заменится."></textarea>
       </div>
     </details>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Событие и объявления</div>
-      <div id="vote-frame" hidden>
-        <b id="vote-title"></b>
-        <p id="vote-text" class="muted"></p>
-        <div id="vote-options"></div>
-        <div class="vote-foot"><span id="vote-total"></span><span id="vote-timer" class="muted"></span></div>
-      </div>
-      <div id="vote-empty" class="muted">Голосования нет.</div>
-      <div class="row">
-        <button id="event-start" class="btn">🎲 Начать голосование</button>
-      </div>
-      <div class="row">
-        <input id="announce-text" class="input" type="text" maxlength="400" placeholder="Объявление во все активные чаты…">
-        <button id="announce-send" class="btn btn-ghost">📢</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Летопись</div>
-      <div id="feed" class="feed"></div>
-      <div class="card-subtitle">Бот написал в чаты</div>
-      <div id="sent-log" class="feed feed-small"></div>
-    </div>
 
   </section>
 
   <!-- ====================================================== ИГРОКИ -->
-  <section class="tab-section" data-section="players">
-    <div class="card">
+  <section class="tab-section sec-journal" data-section="journal">
+    <div class="card card-feed">
+      <div class="card-title">📜 Летопись</div>
+      <div id="feed" class="feed"></div>
+    </div>
+    <div class="card card-sent">
+      <div class="card-title">Бот написал в чаты</div>
+      <div id="sent-log" class="feed feed-small"></div>
+    </div>
+    <div class="card card-heroes">
       <div class="row">
         <input id="hero-search" class="input" type="search" placeholder="Поиск игрока…">
         <span id="heroes-meta" class="muted-sm"></span>
