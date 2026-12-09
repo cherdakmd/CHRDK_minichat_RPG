@@ -22,6 +22,7 @@ var ChatRPG = require(path.join(ROOT, 'engine', 'game.js'));
 var Bridge = require(path.join(ROOT, 'net', 'bridge.js'));
 var Twitch = require(path.join(ROOT, 'net', 'twitch.js'));
 var VKPlay = require(path.join(ROOT, 'net', 'vkplay.js'));
+var YouTube = require(path.join(ROOT, 'net', 'youtube.js'));
 var Platforms = require(path.join(ROOT, 'engine', 'platforms.js'));
 var U = require(path.join(ROOT, 'engine', 'util.js'));
 var createStore = require('./store.js');
@@ -57,6 +58,8 @@ var SERVER_DEFAULTS = {
 	twitchToken: '',       // OAuth-токен бот-аккаунта (chat:edit)
 	vkPlayChannel: '',     // канал live.vkvideo.ru (имя из адреса)
 	vkPlayToken: '',       // accessToken (localStorage «auth») для ответов
+	youtubeTarget: '',     // YouTube: ID видео/канала (UC…)/@хэндл/ссылка — только чтение
+	youtubeApiKey: '',     // YouTube: API-ключ (необязателен; надёжнее скрейпа)
 };
 
 var NO_CHAT = Platforms.NO_CHAT; // единый список с мостом — дублирования больше нет
@@ -241,6 +244,11 @@ function createServer(opts) {
 				channel: settings.vkPlayChannel, token: settings.vkPlayToken,
 			})));
 		}
+		if (settings.youtubeTarget) {
+			connectors.push(new YouTube.YouTubeConnector(U.merge(common, {
+				channel: settings.youtubeTarget, apiKey: settings.youtubeApiKey,
+			})));
+		}
 		connectors.forEach(function (c) {
 			log('прямая платформа: ' + c.service + ' → ' + c.channel + (c.canWrite ? ' (ответы вкл)' : ' (только чтение)'));
 		});
@@ -398,7 +406,8 @@ function createServer(opts) {
 					if (k in ChatRPG.DEFAULTS) game.config[k] = body.game[k];
 				}
 				var mcChanged = ['mcHost', 'mcPort', 'sendVia', 'sendInterval', 'maxLen', 'rateLimitPerMin',
-					'twitchChannel', 'twitchNick', 'twitchToken', 'vkPlayChannel', 'vkPlayToken'].some(function (f) {
+					'twitchChannel', 'twitchNick', 'twitchToken', 'vkPlayChannel', 'vkPlayToken',
+					'youtubeTarget', 'youtubeApiKey'].some(function (f) {
 					return body.server && body.server[f] !== undefined && String(body.server[f]) !== String(settings[f]);
 				});
 				if (body.server) for (var k2 in SERVER_DEFAULTS) {

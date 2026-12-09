@@ -423,6 +423,46 @@ function say(app, name, text, service, roles) {
 		}
 	});
 
+	await test('youtube: parseTarget, элементы API, Innertube-ответ, SuperChat как донат', async function () {
+		var YT = require('../net/youtube.js');
+		// цели: ссылка, ID видео, канал, хэндл
+		assert.deepStrictEqual(YT.parseTarget('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), { type: 'video', id: 'dQw4w9WgXcQ' });
+		assert.deepStrictEqual(YT.parseTarget('https://youtube.com/live/abc-def-hij?t=1'), { type: 'video', id: 'abc-def-hij' });
+		assert.deepStrictEqual(YT.parseTarget('UCXuqSBlHAE6Xw-yeJA0Tunw'), { type: 'channel', id: 'UCXuqSBlHAE6Xw-yeJA0Tunw' });
+		assert.deepStrictEqual(YT.parseTarget('@dedworkshop'), { type: 'handle', id: 'dedworkshop' });
+		assert.ok(YT.parseTarget('') === null);
+		// API-элементы: текст + SuperChat (донат) + роли
+		var api = YT.parseApiItems({ items: [
+			{ snippet: { type: 'textMessageEvent', textMessageDetails: { messageText: '!герой' } }, authorDetails: { displayName: 'Вася', channelId: 'UC1' } },
+			{ snippet: { type: 'superChatEvent', superChatDetails: { amountDisplayString: '150,50 ₽' } }, authorDetails: { displayName: 'Кит' } },
+			{ snippet: { type: 'textMessageEvent', textMessageDetails: { messageText: '!удар' } }, authorDetails: { displayName: 'Мод', isChatModerator: true } },
+		] });
+		assert.equal(api.messages.length, 2);
+		assert.equal(api.messages[0].text, '!герой');
+		assert.deepStrictEqual(api.messages[1].roles, ['moderator']);
+		assert.equal(api.donations.length, 1);
+		assert.equal(api.donations[0].amount, 150.5);
+		// Innertube-ответ: сообщение из runs + следующий continuation
+		var it = YT.parseInnertube({ continuationContents: { liveChatContinuation: {
+			actions: [{ addChatItemAction: { item: { liveChatTextMessageRenderer: {
+				message: { runs: [{ text: '!по' }, { text: 'ход' }] },
+				authorName: { simpleText: 'Гена' }, authorExternalChannelId: 'UC2' } } } }],
+			continuations: [{ timedContinuationData: { continuation: 'TOK3N' } }],
+		} } });
+		assert.equal(it.messages[0].text, '!поход');
+		assert.equal(it.messages[0].name, 'Гена');
+		assert.equal(it.next, 'TOK3N');
+		assert.equal(YT.innertubeNextToken({}), '');
+		// скрейп-экстрактор
+		var ext = YT.extractFromPage('"sectionIdentifier":"chat-item-section" … "continuation":"ABC123xyz" … "INNERTUBE_API_KEY":"AIzaSy-test"');
+		assert.equal(ext.continuation, 'ABC123xyz');
+		assert.equal(ext.key, 'AIzaSy-test');
+		// коннектор: цель не задана — offline, не падает, таймеры погашены
+		var c = new YT.YouTubeConnector({});
+		assert.equal(c.status, 'offline');
+		c.stop();
+	});
+
 	await test('хаб: дедупликация одной команды из MiniChat и прямого коннектора', async function () {
 		var app = await startApp(tmpDir());
 		try {

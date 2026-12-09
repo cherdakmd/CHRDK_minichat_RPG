@@ -928,3 +928,24 @@ Twitch, YouTube, VKPlay. Реализовано: MiniChat и прямые кон
   Фикс: тест-раннер завершает процесс сам: process.exit(failures?1:0).
   Дебаг-цепочка: бисекция скип-листами → SIGUSR1-probe → setTimeout-stack.
 - Тесты: 46 движка + 33 сервера (twitch-парсер, vkplay-блоки/чат, хаб-дедуп).
+
+### 16.1 YouTube: чтение чата без OAuth (v2.2.0)
+- Идея пользователя: «ютуб можно подтянуть просто читая чат с канала
+  с трансляции» — верно, реализовано в net/youtube.js (ТОЛЬКО ЧТЕНИЕ).
+- Два режима: с API-ключом — Data API (videos.list → activeLiveChatId →
+  liveChatMessages.list, SuperChat → onDonation по amountDisplayString);
+  без ключа — скрейп: страница трансляции → extractFromPage
+  (sectionIdentifier «chat-item-section» → continuation + публичный
+  INNERTUBE_API_KEY) → POST /youtubei/v1/live_chat/get_live_chat →
+  liveChatTextMessageRenderer (message.runs), liveChatPaidMessageRenderer
+  → донат (purchaseAmountText). Следующий токен — timed/invalidation.
+- parseTarget: ссылка (watch?v=, /live/, youtu.be, /shorts) | UC-канал |
+  @хэндл | голый ID видео (11). Роли: isChatOwner/isChatModerator.
+- Важно: пользователь в РФ — youtube.com может не отвечать из его сети;
+  коннектор честно покажет offline и будет ретраить. Ответы бота в
+  YouTube невозможны (OAuth) — reply() молча false, зрители играют,
+  ответы им не доставляются (задокументировано).
+- poll с unref-таймерами (урок CI), пере-резолв цели при смерти чата,
+  экспоненциальный backoff. Тесты: parseTarget ×4, API-элементы
+  (+SuperChat 150,50 ₽ → 150.5), Innertube (+next-токен), extractFromPage.
+- Настройки пульта: youtubeTarget, youtubeApiKey → restartNetwork().

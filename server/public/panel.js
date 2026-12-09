@@ -270,6 +270,8 @@ var SERVER_FIELDS = [
 	['twitchToken', '🟣 Twitch: OAuth-токен (chat:edit), пусто — только чтение'],
 	['vkPlayChannel', '🔵 VKPlay: канал live.vkvideo.ru (имя из адреса)'],
 	['vkPlayToken', '🔵 VKPlay: accessToken (localStorage «auth»), пусто — только чтение'],
+	['youtubeTarget', '🔴 YouTube: ID видео/канала (UC…)/@хэндл/ссылка — только чтение'],
+	['youtubeApiKey', '🔴 YouTube: API-ключ (необязателен, надёжнее скрейпа)'],
 ];
 
 function renderSettings(st, force) {
@@ -415,7 +417,8 @@ function fallbackCopy(text) {
 var SAVE_GROUPS = {
 	game: null, // собирается отдельно (data-set="game:…")
 	server: ['mcHost', 'mcPort', 'botName', 'sendInterval', 'maxLen', 'rateLimitPerMin',
-		'twitchChannel', 'twitchNick', 'twitchToken', 'vkPlayChannel', 'vkPlayToken'],
+		'twitchChannel', 'twitchNick', 'twitchToken', 'vkPlayChannel', 'vkPlayToken',
+		'youtubeTarget', 'youtubeApiKey'],
 	'ov-look': ['overlayTheme', 'overlayFont', 'overlayParticles'],
 	'ov-size': ['overlaySize', 'overlayToastSize', 'overlayToastTime', 'overlayWidth', 'overlayScale'],
 	'ov-modules': null,
