@@ -296,3 +296,22 @@ html { scrollbar-color: #3d2f63 transparent; }
 .modchip input:checked ~ .dot2 { background: var(--green); box-shadow: 0 0 6px rgba(70,195,123,.7); }
 .modchip input:checked ~ span { color: var(--ink); }
 .modchip:hover { border-color: var(--line); }
+
+/* ================= v2.5: двухколоночный пульт + раздел «Летопись» ================= */
+.tab-section { display: none; }
+.tab-section.s-active {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px; align-items: start;
+}
+.tab-section.s-active > .card, .tab-section.s-active > .acc { margin-bottom: 0; }
+.tab-section.s-active > .acc { grid-column: 1 / -1; } /* аккордеоны — во всю ширину */
+/* раздел «Летопись»: летопись тянется на два ряда, справа лог бота и герои */
+.sec-journal.s-active { grid-template-areas: "feed sent" "feed heroes"; }
+.sec-journal > .card-feed { grid-area: feed; }
+.sec-journal > .card-sent { grid-area: sent; }
+.sec-journal > .card-heroes { grid-area: heroes; }
+.card-feed .feed { max-height: 380px; }
+@media (max-width: 760px) {
+  .tab-section.s-active { grid-template-columns: minmax(0, 1fr); }
+  .sec-journal.s-active { grid-template-areas: "feed" "sent" "heroes"; }
+}
