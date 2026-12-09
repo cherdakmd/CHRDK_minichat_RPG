@@ -29,6 +29,16 @@
     <button class="tab" data-tab="help">❓ Справка</button>
   </nav>
 
+  <!-- быстрые тумблеры: применяются сразу, без «Сохранить» -->
+  <div class="quickbar" id="quickbar">
+    <label class="qitem" title="Пауза: команды зрителей игнорируются"><span class="switch"><input type="checkbox" id="qb-pause"><i></i></span>⏸ Пауза</label>
+    <label class="qitem" title="Режим теста: боты-зрители играют сами"><span class="switch"><input type="checkbox" id="qb-demo"><i></i></span>🤖 Боты</label>
+    <label class="qitem" title="Звуки событий в оверлее"><span class="switch"><input type="checkbox" id="qb-sound"><i></i></span>🔊 Звуки</label>
+    <label class="qitem" title="Автоподгонка масштаба оверлея под источник"><span class="switch"><input type="checkbox" id="qb-fit"><i></i></span>📐 Автоподгонка</label>
+    <label class="qitem" title="Голосование цифрами «1/2/3» без восклицательного знака"><span class="switch"><input type="checkbox" id="qb-votenoprefix"><i></i></span>💬 «1» без «!»</label>
+    <button class="chip" id="qb-particles" title="Частицы атмосферы на оверлее: клик переключает">✨ Частицы: <b id="qb-particles-val">выкл</b></button>
+  </div>
+
   <!-- ====================================================== ИГРА -->
   <section class="tab-section s-active" data-section="game">
 
@@ -238,8 +248,8 @@
         <details class="acc acc-sub">
           <summary>Звук и автоподгонка</summary>
           <div class="acc-body">
-            <label class="check"><input type="checkbox" id="ov-fit"> Автоподгонка под размер источника (?fit=1)</label>
-            <label class="check"><input type="checkbox" id="ov-sound"> Звуки событий в оверлее</label>
+            <label class="qrow" style="max-width:430px"><span>📐 Автоподгонка под размер источника (?fit=1)</span><span class="switch"><input type="checkbox" id="ov-fit"><i></i></span></label>
+            <label class="qrow" style="max-width:430px;margin-top:6px"><span>🔊 Звуки событий в оверлее</span><span class="switch"><input type="checkbox" id="ov-sound"><i></i></span></label>
             <div class="row"><button class="btn" data-save="ov-switch">💾 Сохранить</button></div>
           </div>
         </details>
@@ -250,7 +260,7 @@
       <summary>🎮 Правила игры</summary>
       <div class="acc-body">
         <div id="game-settings" class="form-grid"></div>
-        <label class="check"><input type="checkbox" id="set-voteWithoutPrefix"> Принимать «1», «2», «3» без «!» во время голосования</label>
+        <label class="qrow" style="max-width:430px;margin-top:10px"><span>💬 Принимать «1», «2», «3» без «!» во время голосования</span><span class="switch"><input type="checkbox" id="set-voteWithoutPrefix"><i></i></span></label>
         <div class="row"><button class="btn" data-save="game">💾 Сохранить правила</button></div>
       </div>
     </details>
@@ -259,7 +269,7 @@
       <summary>🔌 MiniChat и сервер</summary>
       <div class="acc-body">
         <div id="server-settings" class="form-grid"></div>
-        <label class="check"><input type="checkbox" id="set-sendVia"> Отправлять через REST (POST /api) вместо WebSocket</label>
+        <label class="qrow" style="max-width:430px;margin-top:10px"><span>📤 Отправлять через REST (POST /api) вместо WebSocket</span><span class="switch"><input type="checkbox" id="set-sendVia"><i></i></span></label>
         <div class="row"><button class="btn" data-save="server">💾 Сохранить</button><span id="settings-note" class="muted-sm"></span></div>
       </div>
       <div class="acc-open-body">

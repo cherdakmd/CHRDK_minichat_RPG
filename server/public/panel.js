@@ -280,14 +280,16 @@ function renderSettings(st, force) {
 	settingsShown = true;
 	oauthDirty = false;
 	var g = st.settings.game, sv = st.settings.server;
-	$('game-settings').innerHTML = GAME_FIELDS.map(function (f) {
-		if (f[2] === 'bool') {
+	// булевы правила — тумблерами в отдельной сетке, числовые — полями
+	$('game-settings').innerHTML = '<div class="qgrid" style="grid-column:1/-1">' +
+		GAME_FIELDS.filter(function (f) { return f[2] === 'bool'; }).map(function (f) {
+			return '<label class="qrow"><span>' + esc(f[1]) + '</span>' +
+				'<span class="switch"><input type="checkbox" data-set="game:' + esc(f[0]) + '"' + (g[f[0]] ? ' checked' : '') + '><i></i></span></label>';
+		}).join('') + '</div>' +
+		GAME_FIELDS.filter(function (f) { return f[2] !== 'bool'; }).map(function (f) {
 			return '<div class="field"><label>' + esc(f[1]) + '</label>' +
-				'<input type="checkbox" data-set="game:' + esc(f[0]) + '"' + (g[f[0]] ? ' checked' : '') + '></div>';
-		}
-		return '<div class="field"><label>' + esc(f[1]) + '</label>' +
-			'<input class="input" data-set="game:' + esc(f[0]) + '" value="' + esc(g[f[0]]) + '"></div>';
-	}).join('');
+				'<input class="input" data-set="game:' + esc(f[0]) + '" value="' + esc(g[f[0]]) + '"></div>';
+		}).join('');
 	$('server-settings').innerHTML = SERVER_FIELDS.map(function (f) {
 		return '<div class="field"><label>' + esc(f[1]) + '</label>' +
 			'<input class="input" data-set="server:' + esc(f[0]) + '" value="' + esc(sv[f[0]]) + '"></div>';
@@ -311,8 +313,8 @@ function renderSettings(st, force) {
 	$('ov-sound').checked = sv.overlaySound !== false;
 	var hiddenList = (sv.overlayHide || '').split(',');
 	$('overlay-modules').innerHTML = OVERLAY_MODULES.map(function (m) {
-		return '<label class="check check-inline"><input type="checkbox" id="ov-hide-' + m[0] + '"' +
-			(hiddenList.indexOf(m[0]) < 0 ? ' checked' : '') + '> ' + m[1] + '</label>';
+		return '<label class="modchip"><input type="checkbox" id="ov-hide-' + m[0] + '"' +
+			(hiddenList.indexOf(m[0]) < 0 ? ' checked' : '') + '><i class="dot2"></i><span>' + esc(m[1]) + '</span></label>';
 	}).join('');
 	$('backups-note').textContent = 'Копий прогресса: ' + (st.backups.length || 0) +
 		(st.backups.length ? ' (последняя: ' + st.backups[0] + ')' : '');
@@ -551,6 +553,7 @@ function renderBossSelect(st) {
 
 function render(st, force) {
 	renderStatus(st);
+	renderQuickbar(st);
 	renderBossSelect(st);
 	renderBoss(st.view);
 	renderVote(st.view);
@@ -883,4 +886,51 @@ on('vk-copy', 'click', function () {
 on('vk-apply', 'click', applyVKPaste);
 on('vk-paste', 'keydown', function (e) {
 	if (e.key === 'Enter') { e.preventDefault(); applyVKPaste(); }
+});
+
+/* ------------------------------------------------------------ ⚡ быстрые тумблеры */
+var lastQbKey = '';
+function qbSwitch(id, on) {
+	var el = $('' + id);
+	if (el && el.checked !== !!on) el.checked = !!on;
+}
+function renderQuickbar(st) {
+	var sv = st.settings.server || {}, g = st.settings.game || {};
+	var key = [st.view.paused, st.demo, sv.overlaySound !== false, sv.overlayFit !== false,
+		g.voteWithoutPrefix !== false, sv.overlayParticles || ''].join('|');
+	if (key === lastQbKey) return;
+	lastQbKey = key;
+	qbSwitch('qb-pause', st.view.paused);
+	qbSwitch('qb-demo', st.demo);
+	qbSwitch('qb-sound', sv.overlaySound !== false);
+	qbSwitch('qb-fit', sv.overlayFit !== false);
+	qbSwitch('qb-votenoprefix', g.voteWithoutPrefix !== false);
+	var pv = $('qb-particles-val');
+	if (pv) pv.textContent = PARTICLE_NAMES[sv.overlayParticles || ''] || 'выкл';
+}
+var PARTICLE_NAMES = { snow: '❄ снег', embers: '🔥 угли', stars: '⭐ звёзды' };
+function quickServer(patch, note) {
+	return cmd({ type: 'settings', server: patch }).then(function () { toast(note || 'Готово — оверлей обновится сам'); });
+}
+on('qb-pause', 'change', function () { cmd({ type: 'pause', value: $('qb-pause').checked }); });
+on('qb-demo', 'change', function () {
+	cmd({ type: 'demo', value: $('qb-demo').checked }).then(function (r) {
+		if (r && r.demo !== undefined) toast(r.demo ? '🤖 Боты играют — MiniChat приостановлен' : 'Боты выключены — мост вернулся к MiniChat');
+		refresh();
+	});
+});
+on('qb-sound', 'change', function () { quickServer({ overlaySound: $('qb-sound').checked }); });
+on('qb-fit', 'change', function () { quickServer({ overlayFit: $('qb-fit').checked }); });
+on('qb-votenoprefix', 'change', function () {
+	cmd({ type: 'settings', game: { voteWithoutPrefix: $('qb-votenoprefix').checked } })
+		.then(function () { toast($('qb-votenoprefix').checked ? 'Голосование цифрами включено' : 'Голосование только «!1 !2 !3»'); });
+});
+on('qb-particles', 'click', function () {
+	var order = ['', 'snow', 'embers', 'stars'];
+	var cur = (S && S.settings.server.overlayParticles) || '';
+	var next = order[(order.indexOf(cur) + 1) % order.length];
+	quickServer({ overlayParticles: next }, 'Частицы: ' + (PARTICLE_NAMES[next] || 'выкл'));
+	lastQbKey = ''; // мгновенно обновить подпись до следующего SSE
+	var pv = $('qb-particles-val');
+	if (pv) pv.textContent = PARTICLE_NAMES[next] || 'выкл';
 });
