@@ -18,3 +18,4 @@
 4. «Настройки» → YouTube: вставь ссылку на трансляцию или ID канала → «💾 Сохранить».
 
 ---
+Автор: dedworkshop · [Донат](https://dalink.to/dedworkshop) · [Twitch](https://www.twitch.tv/dedworkshop) · [Telegram](https://t.me/cherdakmd)
