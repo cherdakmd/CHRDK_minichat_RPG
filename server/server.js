@@ -20,6 +20,8 @@ var path = require('path');
 var ROOT = path.join(__dirname, '..');
 var ChatRPG = require(path.join(ROOT, 'engine', 'game.js'));
 var Bridge = require(path.join(ROOT, 'net', 'bridge.js'));
+var Twitch = require(path.join(ROOT, 'net', 'twitch.js'));
+var VKPlay = require(path.join(ROOT, 'net', 'vkplay.js'));
 var Platforms = require(path.join(ROOT, 'engine', 'platforms.js'));
 var U = require(path.join(ROOT, 'engine', 'util.js'));
 var createStore = require('./store.js');
@@ -49,6 +51,12 @@ var SERVER_DEFAULTS = {
 	overlayHide: '',       // скрытые блоки через запятую: boss,vote,ritual,buffs,top,feed,idle,count (?hide=)
 	overlayParticles: '',  // частицы атмосферы: '' | snow | embers | stars
 	customBosses: [],      // боссы из конструктора пульта
+	// прямые платформы (без MiniChat): заполнен канал — платформа включена
+	twitchChannel: '',     // канал Twitch (без #) — чтение чата анонимно
+	twitchNick: '',        // ник бот-аккаунта (для ответов)
+	twitchToken: '',       // OAuth-токен бот-аккаунта (chat:edit)
+	vkPlayChannel: '',     // канал live.vkvideo.ru (имя из адреса)
+	vkPlayToken: '',       // accessToken (localStorage «auth») для ответов
 };
 
 var NO_CHAT = Platforms.NO_CHAT; // единый список с мостом — дублирования больше нет
@@ -92,8 +100,8 @@ function createServer(opts) {
 	var game = ChatRPG.createGame({
 		config: saved.game || {},
 		out: {
-			reply: function (s, t) { bridge.reply(s, t); },
-			broadcast: function (t) { bridge.broadcast(t); },
+			reply: function (s, t) { hubReply(s, t); },
+			broadcast: function (t) { hubBroadcast(t); },
 			live: function (title, msg) { bridge.live(title, msg); },
 			log: function () {},
 			changed: function () {},
@@ -120,6 +128,11 @@ function createServer(opts) {
 	function serviceInfo() {
 		var seen = {};
 		for (var s in bridge.services) seen[s] = bridge.services[s];
+		// прямые коннекторы тоже живут — берём максимум времени обоих путей
+		connectors.forEach(function (c) {
+			var ts = c.services[c.service] || 0;
+			if (!seen[c.service] || ts > seen[c.service]) seen[c.service] = ts;
+		});
 		for (var p in settings.platforms) {
 			var canon = Object.keys(seen).filter(function (x) { return U.lower(x) === p; })[0];
 			seen[canon || p] = seen[canon || p] || 0;
@@ -134,6 +147,33 @@ function createServer(opts) {
 			};
 		}
 		return out;
+	}
+
+	/* ---------------- хаб: MiniChat + прямые платформы как один конвейер
+	   Ответ адресуется прямому коннектору, если платформа у него; иначе —
+       в мост MiniChat. Broadcast идёт во всё живое без дублей. */
+	var dupRecent = U.dict(), dupCount = 0;
+	function hubReply(service, text) {
+		var s = U.lower(service);
+		for (var i = 0; i < connectors.length; i++) {
+			if (U.lower(connectors[i].service) === s) {
+				if (serviceAllowed(service)) connectors[i].reply(service, text);
+				return; // прямому коннектору отдано — в MiniChat не дублируем
+			}
+		}
+		bridge.reply(service, text);
+	}
+	function hubBroadcast(text) {
+		var owned = {};
+		connectors.forEach(function (c) { owned[U.lower(c.service)] = c; });
+		var t30 = Date.now() - 30 * 60000;
+		for (var s in bridge.services) { // активные платформы MiniChat
+			if (bridge.services[s] < t30 || owned[U.lower(s)]) continue;
+			bridge.reply(s, text);
+		}
+		connectors.forEach(function (c) {
+			if (serviceAllowed(c.service)) c.reply(c.service, text);
+		});
 	}
 
 	/* ---------------- мост */
@@ -178,14 +218,56 @@ function createServer(opts) {
 		bridge = makeBridge();
 		log('мост запущен: ' + (demoMode ? 'ДЕМО — боты-зрители' : bridge.url));
 	}
-	function restartBridge() {
-		if (bridge && bridge.stop) { try { bridge.stop(); } catch (e) { /* ок */ } }
+
+	/* ---------------- прямые платформы (без MiniChat) */
+	var connectors = [];
+	function makeConnectors() {
+		connectors.forEach(function (c) { try { c.stop(); } catch (e) { /* ок */ } });
+		connectors = [];
+		var common = {
+			maxLen: settings.maxLen,
+			rateLimitPerMin: settings.rateLimitPerMin,
+			onMessage: handleIncoming,
+			onStatus: function (s, info) { log('прямая платформа: ' + s + ' (' + info + ')'); },
+			onSent: function (s, t) { sentLog.unshift({ service: s, text: t, ts: Date.now() }); if (sentLog.length > 25) sentLog.length = 25; },
+		};
+		if (settings.twitchChannel) {
+			connectors.push(new Twitch.TwitchConnector(U.merge(common, {
+				channel: settings.twitchChannel, nick: settings.twitchNick, token: settings.twitchToken,
+			})));
+		}
+		if (settings.vkPlayChannel) {
+			connectors.push(new VKPlay.VKPlayConnector(U.merge(common, {
+				channel: settings.vkPlayChannel, token: settings.vkPlayToken,
+			})));
+		}
+		connectors.forEach(function (c) {
+			log('прямая платформа: ' + c.service + ' → ' + c.channel + (c.canWrite ? ' (ответы вкл)' : ' (только чтение)'));
+		});
+	}
+	function makeConnectorsSafe() { try { makeConnectors(); } catch (e) { log('ошибка коннекторов: ' + (e && e.message || e)); } }
+
+	function restartNetwork() {
 		startBridge();
+		makeConnectorsSafe();
 	}
 	startBridge();
+	makeConnectorsSafe();
 
 	function handleIncoming(m) {
 		diag.msg++;
+		// дедупликация: одна команда через MiniChat и прямой коннектор = одна
+		if (m && m.text) {
+			var dkey = U.lower(m.service) + '|' + U.lower(m.name) + '|' + m.text;
+			var t = Date.now();
+			if (dupRecent[dkey] && t - dupRecent[dkey] < 4000) {
+				diag.dup = (diag.dup || 0) + 1;
+				diagPush('dup', m);
+				return 'dup';
+			}
+			dupRecent[dkey] = t;
+			if (++dupCount % 50 === 0) for (var k in dupRecent) if (t - dupRecent[k] > 15000) delete dupRecent[k];
+		}
 		// эхо собственных ответов и «пустые» имена пропускаем
 		if (settings.botName && U.lower(m.name) === U.lower(settings.botName)) {
 			diag.echo++;
@@ -227,10 +309,19 @@ function createServer(opts) {
 		}).sort(function (a, b) { return b.level - a.level || b.xp - a.xp || b.gold - a.gold; });
 	}
 
+	// общий статус сети: MiniChat или любой прямой коннектор
+	function netStatus() {
+		if (demoMode) return 'demo';
+		var st = [bridge.status || 'offline'].concat(connectors.map(function (c) { return c.status; }));
+		if (st.indexOf('online') >= 0) return 'online';
+		if (st.indexOf('connecting') >= 0) return 'connecting';
+		return 'offline';
+	}
+
 	function stateSnapshot() {
 		return {
 			view: game.view(),
-			status: bridge.status || 'offline',
+			status: netStatus(),
 			url: demoMode ? 'режим теста (боты)' : ('ws://' + settings.mcHost + ':' + settings.mcPort + '/Chat'),
 			demo: demoMode,
 			services: serviceInfo(),
@@ -262,7 +353,7 @@ function createServer(opts) {
 				return { ok: true };
 			case 'demo':
 				demoMode = !!body.value;
-				restartBridge();
+				restartNetwork();
 				return { ok: true, demo: demoMode };
 			case 'pause':
 				game.state.paused = !!body.value;
@@ -306,14 +397,15 @@ function createServer(opts) {
 				if (body.game) for (var k in body.game) {
 					if (k in ChatRPG.DEFAULTS) game.config[k] = body.game[k];
 				}
-				var mcChanged = ['mcHost', 'mcPort', 'sendVia', 'sendInterval', 'maxLen', 'rateLimitPerMin'].some(function (f) {
+				var mcChanged = ['mcHost', 'mcPort', 'sendVia', 'sendInterval', 'maxLen', 'rateLimitPerMin',
+					'twitchChannel', 'twitchNick', 'twitchToken', 'vkPlayChannel', 'vkPlayToken'].some(function (f) {
 					return body.server && body.server[f] !== undefined && String(body.server[f]) !== String(settings[f]);
 				});
 				if (body.server) for (var k2 in SERVER_DEFAULTS) {
 					if (body.server[k2] !== undefined) settings[k2] = body.server[k2];
 				}
 				persistConfig();
-				if (mcChanged && !demoMode) restartBridge();
+				if (mcChanged && !demoMode) restartNetwork();
 				return { ok: true };
 			}
 			case 'import': {
@@ -468,7 +560,7 @@ function createServer(opts) {
 		if (!sseClients.length) return;
 		var payload = 'data: ' + JSON.stringify({
 			view: game.view(),
-			status: bridge.status || 'offline',
+			status: netStatus(),
 			url: demoMode ? 'режим теста (боты)' : ('ws://' + settings.mcHost + ':' + settings.mcPort + '/Chat'),
 			demo: demoMode,
 			services: serviceInfo(),
@@ -486,7 +578,7 @@ function createServer(opts) {
 		store: store,
 		settings: settings,
 		handleIncoming: handleIncoming,
-		restartBridge: restartBridge,
+		restartNetwork: restartNetwork,
 		snapshot: stateSnapshot,
 		cmd: cmd,
 		listen: function (cb) {
